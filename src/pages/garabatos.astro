@@ -1,0 +1,167 @@
+---
+import Base from '../layouts/Base.astro';
+import Cabecera from '../components/Cabecera.astro';
+import Foto from '../components/Foto.astro';
+import Icono from '../components/Icono.astro';
+import '../styles/galeria.css';
+import '../styles/garabatos.css';
+import { sitio } from '../../sitio.js';
+import { ruta } from '../lib/utils.js';
+import { normalizarGarabatos } from '../lib/garabatos.js';
+import { resolverMediaGarabato } from '../lib/garabatos-media.js';
+
+const g = sitio.garabatos ?? {
+  etiqueta: 'Cuaderno de práctica',
+  titulo: 'Mis garabatos',
+  icono: 'lapiz',
+  descripcion: '',
+  vacio: 'Todavía no hay garabatos agregados.',
+  fotos: [],
+};
+
+const lista = normalizarGarabatos(g);
+const items = await Promise.all(
+  lista.map(async (item) => ({
+    ...item,
+    media: await resolverMediaGarabato(item.imagen),
+  })),
+);
+const alto = Number(sitio.galeria?.miniaturaAlto) || 440;
+const tieneAutoAr = items.some((it) => it.media.autoAr);
+const imagenesGarabatos = items.map((it) => it.imagen).filter(Boolean);
+const primerGarabato = items.find((it) => Boolean(it.imagen));
+const jsonLdGarabatos = {
+  '@context': 'https://schema.org',
+  '@type': 'ImageGallery',
+  name: g.titulo,
+  description: g.descripcion || sitio.descripcion,
+  url: new URL(ruta('/garabatos/'), Astro.site).href,
+  inLanguage: sitio.idioma,
+};
+---
+
+<Base
+  titulo={g.titulo}
+  descripcion={g.descripcion || sitio.descripcion}
+  imagenesCandidatas={imagenesGarabatos}
+  imagenAlt={primerGarabato?.titulo || g.titulo}
+  jsonLd={jsonLdGarabatos}
+>
+  <div class="contenedor gal-cont">
+    <Cabecera
+      etiqueta={g.etiqueta}
+      titulo={g.titulo}
+      descripcion={g.descripcion}
+      color="morado"
+      icono={g.icono || 'lapiz'}
+    />
+
+    {
+      items.length > 0 && (
+        <div class="gal-toolbar compacta">
+          <span class="gal-conteo">
+            {items.length} {items.length === 1 ? 'garabato' : 'garabatos'}
+          </span>
+        </div>
+      )
+    }
+
+    {
+      items.length > 0 ? (
+        <div class="filas gp-filas" style={`--gp-alto:${Math.round(alto / 2.2)}px`}>
+          {items.map((item, i) => {
+            const href = item.url ? ruta(item.url) : null;
+            const etiquetaAlt = item.titulo || 'Garabato';
+            const aria = item.titulo
+              ? `${item.titulo} — Abrir enlace externo`
+              : `Garabato ${i + 1} — Abrir enlace externo`;
+
+            const interior = (
+              <>
+                <i />
+                <span class="gp-vacio-img gp-fallback" hidden={Boolean(item.imagen)} aria-hidden="true">
+                  <Icono nombre="imagen" tamano={28} />
+                </span>
+                {item.imagen && (
+                  <Foto
+                    class="gp-img"
+                    src={item.imagen}
+                    alt={etiquetaAlt}
+                    widths={[320, 640, 960]}
+                    sizes="(max-width: 560px) 48vw, 320px"
+                    loading={i < 8 ? 'eager' : 'lazy'}
+                    decoding="async"
+                    referrerpolicy="no-referrer"
+                    data-auto-ar={item.media.autoAr ? '1' : undefined}
+                    onerror="this.hidden=true;if(this.previousElementSibling)this.previousElementSibling.hidden=false"
+                  />
+                )}
+                {href && (
+                  <span
+                    class="gp-ext-dot"
+                    aria-hidden="true"
+                  >
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.4"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M7 17L17 7" />
+                      <path d="M8 7h9v9" />
+                    </svg>
+                  </span>
+                )}
+                {item.titulo && (
+                  <span class="gp-titulo-overlay" aria-hidden="true">
+                    <span class="gp-titulo-txt">{item.titulo}</span>
+                  </span>
+                )}
+              </>
+            );
+
+            return href ? (
+              <a
+                class="foto gp-foto-card"
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={`--ar:${item.media.ar}`}
+                aria-label={aria}
+              >
+                {interior}
+              </a>
+            ) : (
+              <div class="foto gp-foto-card gp-sin-enlace" style={`--ar:${item.media.ar}`}>
+                {interior}
+              </div>
+            );
+          })}
+          <span class="filas-final" />
+        </div>
+      ) : (
+        <p class="vacio">{g.vacio || 'Todavía no hay garabatos agregados.'}</p>
+      )
+    }
+  </div>
+
+  {
+    tieneAutoAr && (
+      <script>
+        document.querySelectorAll('img[data-auto-ar="1"]').forEach((img) => {
+          const ajustar = () => {
+            if (!img.naturalWidth || !img.naturalHeight) return;
+            const card = img.closest('.gp-foto-card');
+            if (card) card.style.setProperty('--ar', (img.naturalWidth / img.naturalHeight).toFixed(4));
+          };
+          if (img.complete) ajustar();
+          else img.addEventListener('load', ajustar, { once: true });
+        });
+      </script>
+    )
+  }
+</Base>

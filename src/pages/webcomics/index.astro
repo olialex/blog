@@ -1,0 +1,310 @@
+---
+import '../../styles/webcomics-desktop.css';
+import Base from '../../layouts/Base.astro';
+import CarruselMovil from '../../components/CarruselMovil.astro';
+import Foto from '../../components/Foto.astro';
+import Icono from '../../components/Icono.astro';
+import { sitio } from '../../../sitio.js';
+import { getPosts, seriesDe, ruta, formatoFecha, urlPost, portadaDe } from '../../lib/utils.js';
+import { urlImagen } from '../../lib/imagenes.js';
+import {
+  etiquetaConteoCapitulos,
+  etiquetaModoLectura,
+  etiquetaUltimoCapitulo,
+  resumenSerie,
+} from '../../lib/webcomics-vista.js';
+
+const series = seriesDe(await getPosts());
+const w = sitio.webcomics;
+const t = sitio.textos;
+const colores = ['morado', 'rosa', 'azul', 'verde', 'naranja', 'amarillo'];
+
+const items = series.map((s, i) => {
+  const conteo = etiquetaConteoCapitulos(s.capitulos.length, t);
+  const fecha = formatoFecha(s.ultimo.data.fecha);
+  return {
+    titulo: s.nombre,
+    meta: `${conteo} · ${fecha}`,
+    imagen: s.portada,
+    alt: s.nombre,
+    href: ruta(`/webcomics/${s.slug}/`),
+    color: colores[i % colores.length],
+  };
+});
+
+const seriesDesktop = await Promise.all(
+  series.map(async (s) => {
+    const primero = s.capitulos[0];
+    const ultimo = s.ultimo;
+    const fecha = formatoFecha(ultimo.data.fecha);
+    return {
+      slug: s.slug,
+      nombre: s.nombre,
+      descripcion: primero.data.descripcion ?? '',
+      meta: resumenSerie(s, fecha, t),
+      conteo: etiquetaConteoCapitulos(s.capitulos.length, t),
+      formato: etiquetaModoLectura(primero.data.comic),
+      ultimoTexto: etiquetaUltimoCapitulo(ultimo, t),
+      serieHref: ruta(`/webcomics/${s.slug}/`),
+      primerHref: urlPost(primero),
+      bgSrc: s.portada ? await urlImagen(s.portada, 1200) : '',
+      coverSrc: s.portada ? await urlImagen(s.portada, 640) : '',
+      portadaRaw: s.portada,
+      capitulos: s.capitulos,
+    };
+  }),
+);
+
+const principal = seriesDesktop[0] ?? null;
+const imagenesSeries = series.map((s) => s.portada).filter(Boolean);
+const jsonLdWebcomics = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: w.titulo,
+  description: w.descripcion,
+  url: new URL(ruta('/webcomics/'), Astro.site).href,
+  inLanguage: sitio.idioma,
+};
+---
+
+<Base
+  titulo={w.titulo}
+  descripcion={w.descripcion}
+  imagenesCandidatas={imagenesSeries}
+  imagenAlt={principal?.nombre || w.titulo}
+  jsonLd={jsonLdWebcomics}
+>
+  <!-- ===== MÓVIL (<= 700px): presentación arriba + carrusel protagonista ===== -->
+  <CarruselMovil
+    etiqueta={w.etiqueta}
+    titulo={w.titulo}
+    descripcion={w.descripcion}
+    emoji={w.emoji}
+    color="morado"
+    items={items}
+    boton={t.verSerie ?? 'VER SERIE'}
+    vacio={w.vacio}
+  />
+
+  <!-- ===== ESCRITORIO (> 700px): biblioteca y previa estilo launcher (Heroic) ===== -->
+  <div class="contenedor wc-escritorio" data-wc-desktop-root>
+    <header class="wc-topbar">
+      <div>
+        {w.etiqueta && <p class="wc-topbar-eyebrow">{w.etiqueta}</p>}
+        <h1 class="wc-topbar-titulo">
+          {sitio.tema?.estilo?.mostrarIconosTitulo && w.emoji && <span aria-hidden="true">{w.emoji}</span>}
+          <span>{w.titulo}</span>
+        </h1>
+        {w.descripcion && <p class="wc-topbar-desc">{w.descripcion}</p>}
+      </div>
+      {series.length > 0 && (
+        <span class="wc-topbar-count">
+          {series.length} {series.length === 1 ? 'serie' : 'series'}
+        </span>
+      )}
+    </header>
+
+    {principal ? (
+      <>
+        <section class="wc-launcher" aria-label={principal.nombre} data-wc-launcher>
+          <div class="wc-launcher-bg" aria-hidden="true">
+            {principal.bgSrc ? (
+              <img class="wc-launcher-bg-img" src={principal.bgSrc} alt="" data-wc-bg />
+            ) : (
+              <div class="wc-launcher-bg-fallback" data-wc-bg-fallback></div>
+            )}
+          </div>
+          <div class="wc-launcher-scrim" aria-hidden="true"></div>
+
+          <div class="wc-launcher-inner">
+            <a class="wc-launcher-cover" href={principal.serieHref} aria-label={principal.nombre} data-wc-cover-link>
+              {principal.portadaRaw ? (
+                <Foto
+                  class="wc-launcher-cover-img"
+                  src={principal.portadaRaw}
+                  alt={principal.nombre}
+                  widths={[360, 640]}
+                  sizes="230px"
+                  loading="eager"
+                  decoding="async"
+                  data-wc-cover-img
+                />
+              ) : (
+                <span class="wc-launcher-cover-fallback" aria-hidden="true">{w.emoji || '💬'}</span>
+              )}
+            </a>
+
+            <div class="wc-launcher-info">
+              <p class="wc-launcher-meta" data-wc-meta>{principal.meta}</p>
+              <h2 class="wc-launcher-title" data-wc-title>{principal.nombre}</h2>
+              {principal.descripcion && (
+                <p class="wc-launcher-desc" data-wc-desc>{principal.descripcion}</p>
+              )}
+
+              <div class="wc-launcher-specs">
+                <div class="wc-spec">
+                  <span class="wc-spec-label">{t.lectura ?? 'Formato'}</span>
+                  <span class="wc-spec-val" data-wc-formato>{principal.formato}</span>
+                </div>
+                <div class="wc-spec">
+                  <span class="wc-spec-label">{t.verCapitulos ?? 'Capítulos'}</span>
+                  <span class="wc-spec-val" data-wc-conteo>{principal.conteo}</span>
+                </div>
+                <div class="wc-spec">
+                  <span class="wc-spec-label">{t.ultimoCap}</span>
+                  <span class="wc-spec-val" data-wc-ultimo>{principal.ultimoTexto}</span>
+                </div>
+              </div>
+
+              <div class="wc-launcher-actions">
+                <a class="wc-play-btn" href={principal.primerHref} data-wc-primary>
+                  <span class="wc-play-tri" aria-hidden="true"></span>
+                  <span>{t.empezarLeer}</span>
+                </a>
+                <a class="wc-sec-btn" href={principal.serieHref} data-wc-series>
+                  <span>{t.verSerie ?? 'VER SERIE'}</span>
+                  <Icono nombre="flecha-derecha" tamano={15} />
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {seriesDesktop.length > 1 ? (
+          <section class="wc-shelf" aria-label={w.titulo}>
+            <div class="wc-shelf-head">
+              <h2 class="wc-shelf-title">Biblioteca</h2>
+              <span class="wc-shelf-meta">{seriesDesktop.length} series</span>
+            </div>
+            <div class="wc-lib-grid">
+              {seriesDesktop.map((s, idx) => (
+                <button
+                  type="button"
+                  class:list={['wc-lib-item', { activa: idx === 0 }]}
+                  data-wc-pick={idx}
+                  data-nombre={s.nombre}
+                  data-meta={s.meta}
+                  data-desc={s.descripcion}
+                  data-formato={s.formato}
+                  data-conteo={s.conteo}
+                  data-ultimo={s.ultimoTexto}
+                  data-serie-href={s.serieHref}
+                  data-primer-href={s.primerHref}
+                  data-bg-src={s.bgSrc}
+                  data-cover-src={s.coverSrc}
+                >
+                  <div class="wc-lib-thumb">
+                    {s.portadaRaw ? (
+                      <Foto
+                        src={s.portadaRaw}
+                        alt={s.nombre}
+                        widths={[240, 420]}
+                        sizes="180px"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ) : (
+                      <span class="wc-cap-thumb-fallback" aria-hidden="true">{w.emoji || '💬'}</span>
+                    )}
+                  </div>
+                  <strong class="wc-lib-name">{s.nombre}</strong>
+                  <span class="wc-lib-sub">{s.conteo}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : (
+          <section class="wc-shelf" aria-label={t.verCapitulos}>
+            <div class="wc-shelf-head">
+              <h2 class="wc-shelf-title">{t.verCapitulos}</h2>
+              <span class="wc-shelf-meta">{principal.conteo}</span>
+            </div>
+            <div class="wc-caps-grid">
+              {principal.capitulos.map((c, idx) => {
+                const numCap = c.data.comic.capitulo ? `${t.capitulo} ${c.data.comic.capitulo}` : '';
+                const metaCap = [numCap, formatoFecha(c.data.fecha), etiquetaModoLectura(c.data.comic)]
+                  .filter(Boolean)
+                  .join(' · ');
+                const thumb = portadaDe(c) || principal.portadaRaw;
+                return (
+                  <a class="wc-cap-card" href={urlPost(c)}>
+                    <div class="wc-cap-thumb">
+                      {thumb ? (
+                        <Foto
+                          src={thumb}
+                          alt={c.data.portadaAlt || c.data.titulo}
+                          widths={[160, 320]}
+                          sizes="90px"
+                          loading={idx < 4 ? 'eager' : 'lazy'}
+                          decoding="async"
+                        />
+                      ) : (
+                        <span class="wc-cap-thumb-fallback" aria-hidden="true">{w.emoji || '💬'}</span>
+                      )}
+                    </div>
+                    <div class="wc-cap-body">
+                      <span class="wc-cap-meta">{metaCap}</span>
+                      <strong class="wc-cap-title">{c.data.titulo}</strong>
+                      {c.data.descripcion && <p class="wc-cap-desc">{c.data.descripcion}</p>}
+                    </div>
+                    <span class="wc-cap-cta" aria-hidden="true">{t.leer}</span>
+                  </a>
+                );
+              })}
+            </div>
+          </section>
+        )}
+      </>
+    ) : (
+      <div class="wc-empty-stage">
+        <div class="wc-empty-emoji" aria-hidden="true">{w.emoji || '💬'}</div>
+        <p class="vacio">{w.vacio}</p>
+      </div>
+    )}
+  </div>
+</Base>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-wc-desktop-root]');
+  if (root) {
+    const picks = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-wc-pick]'));
+    if (picks.length > 1) {
+      const bgImg = root.querySelector<HTMLImageElement>('[data-wc-bg]');
+      const coverImg = root.querySelector<HTMLImageElement>('[data-wc-cover-img]');
+      const coverLink = root.querySelector<HTMLAnchorElement>('[data-wc-cover-link]');
+      const metaEl = root.querySelector<HTMLElement>('[data-wc-meta]');
+      const titleEl = root.querySelector<HTMLElement>('[data-wc-title]');
+      const descEl = root.querySelector<HTMLElement>('[data-wc-desc]');
+      const fmtEl = root.querySelector<HTMLElement>('[data-wc-formato]');
+      const cntEl = root.querySelector<HTMLElement>('[data-wc-conteo]');
+      const ultEl = root.querySelector<HTMLElement>('[data-wc-ultimo]');
+      const primaryEl = root.querySelector<HTMLAnchorElement>('[data-wc-primary]');
+      const seriesEl = root.querySelector<HTMLAnchorElement>('[data-wc-series]');
+
+      picks.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          picks.forEach((p) => p.classList.toggle('activa', p === btn));
+          const d = btn.dataset;
+          if (bgImg && d.bgSrc) bgImg.src = d.bgSrc;
+          if (coverImg && d.coverSrc) {
+            coverImg.removeAttribute('srcset');
+            coverImg.src = d.coverSrc;
+            coverImg.alt = d.nombre || '';
+          }
+          if (coverLink && d.serieHref) {
+            coverLink.href = d.serieHref;
+            coverLink.setAttribute('aria-label', d.nombre || '');
+          }
+          if (metaEl) metaEl.textContent = d.meta || '';
+          if (titleEl) titleEl.textContent = d.nombre || '';
+          if (descEl) descEl.textContent = d.desc || '';
+          if (fmtEl) fmtEl.textContent = d.formato || '';
+          if (cntEl) cntEl.textContent = d.conteo || '';
+          if (ultEl) ultEl.textContent = d.ultimo || '';
+          if (primaryEl && d.primerHref) primaryEl.href = d.primerHref;
+          if (seriesEl && d.serieHref) seriesEl.href = d.serieHref;
+        });
+      });
+    }
+  }
+</script>

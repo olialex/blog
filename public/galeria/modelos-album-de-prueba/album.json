@@ -1,0 +1,135 @@
+{
+  "titulo": "Modelos Album de Prueba",
+  "subtitulo": "Estudio de personaje · Retrato",
+  "resumen": "Retratos de práctica, estudios de iluminación suave y referencias de vestuario reunidos en un archivo visual.",
+  "descripcion": "Esto es una **Prueba** de álbum con historia, hojas de referencia y vista en cuadrícula.",
+  "fecha": "2026-11-07",
+  "etiquetas": [
+    "modelos"
+  ],
+  "portada": "modelo-1",
+  "noListado": false,
+  "enSlide": true,
+  "historia": {
+    "titulo": "Detrás del estudio de modelos",
+    "subtitulo": "Luz fría, silueta y notas de proceso",
+    "contenido": "Este apartado reúne los retratos iniciales pensados para estudiar proporciones faciales, expresión contenida y textura en prendas de tela ligera.\n\nCada lámina funciona como punto de partida antes de pasar al **model sheet** final: primero se define la actitud del personaje en el splash principal y luego se documentan los ángulos secundarios para mantener coherencia en todo el cuaderno.\n\n> Puedes editar este título, subtítulo, párrafos y hojas extra directamente desde la pestaña Galería del panel.",
+    "extras": [
+      {
+        "imagen": "modelo-2",
+        "etiqueta": "Model Sheet",
+        "titulo": "Estudio lateral e iluminación suave"
+      },
+      {
+        "imagen": "680043612486221456",
+        "etiqueta": "Referencia frontal",
+        "titulo": "Cuello alto y expresión neutra"
+      }
+    ]
+  },
+  "fotos": [
+    {
+      "id": "modelo-1",
+      "titulo": "modelo 1",
+      "subtitulo": "Splash principal · Retrato",
+      "resumen": "Encuadre cerrado con iluminación cálida lateral y textura de brillos.",
+      "fecha": "2026-11-07",
+      "historiaTitulo": "Luz cálida y primer encuadre",
+      "historiaSubtitulo": "Notas de composición e iluminación del personaje",
+      "descripcion": "Este retrato funciona como splash inicial para fijar la paleta cálida, la mirada y el peso de las sombras sobre el hombro.\n\nAl diseñar la lámina se buscó contraste suave entre la piel iluminada y el fondo neutro antes de pasar a las hojas de referencia de ángulo lateral y frontal.",
+      "etiquetas": [
+        "retrato",
+        "iluminación"
+      ],
+      "destacada": true,
+      "extras": [
+        {
+          "imagen": "modelo-2",
+          "etiqueta": "Model Sheet",
+          "titulo": "Estudio de perfil y vestuario"
+        },
+        {
+          "imagen": "680043612486221456",
+          "etiqueta": "Referencia frontal",
+          "titulo": "Cuello alto y expresión neutra"
+        }
+      ],
+      "w": 736,
+      "h": 1106,
+      "c": "#776a71"
+    },
+    {
+      "id": "modelo-2",
+      "titulo": "modelo 2",
+      "subtitulo": "Hoja de personaje · Estudio de perfil",
+      "resumen": "Versión optimizada con contraste limpio y detalles del cuello en negro.",
+      "fecha": "2026-11-07",
+      "historiaTitulo": "Estudio de perfil y vestuario",
+      "historiaSubtitulo": "Del boceto base a la versión optimizada",
+      "descripcion": "Esta lámina nace para probar el acabado optimizado en WebP manteniendo detalle fino en cabello, joyería y pliegues oscuros.\n\nAl abrir el panel de historia puedes revisar las notas de color y comparar directamente con el retrato frontal de referencia.",
+      "etiquetas": [
+        "version webp"
+      ],
+      "destacada": true,
+      "extras": [
+        {
+          "imagen": "680043612486221456",
+          "etiqueta": "Model Sheet",
+          "titulo": "Vista frontal comparativa"
+        },
+        {
+          "imagen": "modelo-1",
+          "etiqueta": "Color Key",
+          "titulo": "Prueba de iluminación cálida"
+        }
+      ],
+      "w": 736,
+      "h": 1068,
+      "c": "#82837e"
+    },
+    {
+      "id": "lea-seydoux",
+      "titulo": "Lea Seydoux",
+      "fecha": "2026-10-30",
+      "descripcion": "",
+      "etiquetas": [],
+      "w": 620,
+      "h": 930,
+      "c": "#908b8f"
+    },
+    {
+      "id": "732186851956689204",
+      "titulo": "Estudio vertical",
+      "fecha": "2026-10-30",
+      "descripcion": "",
+      "etiquetas": [],
+      "w": 735,
+      "h": 1632,
+      "c": "#7c5e4f"
+    },
+    {
+      "id": "680043612486221456",
+      "titulo": "Modelo 1",
+      "subtitulo": "Hoja de expresión · Retrato frontal",
+      "resumen": "Referencia frontal simétrica para fijar rasgos faciales y postura base.",
+      "fecha": "2026-10-30",
+      "historiaTitulo": "Referencia frontal del personaje",
+      "historiaSubtitulo": "Base anatómica y notas de vestuario",
+      "descripcion": "Pensada como hoja de control para no perder proporciones entre escenas.\n\n- Simetría base del rostro y línea de mirada neutra\n- Contraste entre fondo claro y prenda oscura con textura de volantes\n\nSirve como respaldo rápido junto al resto del álbum en formato Google Fotos.",
+      "etiquetas": [
+        "Modelos"
+      ],
+      "destacada": true,
+      "extras": [
+        {
+          "imagen": "modelo-2",
+          "etiqueta": "Model Sheet",
+          "titulo": "Ángulo tres cuartos"
+        }
+      ],
+      "w": 736,
+      "h": 967,
+      "c": "#8c8585"
+    }
+  ]
+}

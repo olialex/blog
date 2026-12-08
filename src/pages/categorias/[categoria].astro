@@ -1,0 +1,51 @@
+---
+import Base from '../../layouts/Base.astro';
+import Cabecera from '../../components/Cabecera.astro';
+import PostCard from '../../components/PostCard.astro';
+import Sidebar from '../../components/Sidebar.astro';
+import { sitio } from '../../../sitio.js';
+import { getPosts, categoriaInfo, portadaDe, ruta } from '../../lib/utils.js';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  const claves = [...new Set(posts.map((p) => p.data.categoria))];
+  return claves.map((clave) => ({
+    params: { categoria: clave },
+    props: { posts: posts.filter((p) => p.data.categoria === clave) },
+  }));
+}
+
+const { categoria } = Astro.params;
+const { posts } = Astro.props;
+const cat = categoriaInfo(categoria);
+const imagenesCategoria = posts.map((p) => portadaDe(p)).filter(Boolean);
+const primerConFoto = posts.find((p) => Boolean(portadaDe(p)));
+const jsonLdCategoria = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: `${sitio.textos.articulosEn} ${cat.nombre}`,
+  description: cat.descripcion || sitio.descripcion,
+  url: new URL(ruta(`/categorias/${cat.clave}/`), Astro.site).href,
+  inLanguage: sitio.idioma,
+};
+---
+
+<Base
+  titulo={`${sitio.textos.articulosEn} ${cat.nombre}`}
+  descripcion={cat.descripcion || sitio.descripcion}
+  imagenesCandidatas={imagenesCategoria}
+  imagenAlt={primerConFoto?.data.portadaAlt || primerConFoto?.data.titulo || cat.nombre}
+  jsonLd={jsonLdCategoria}
+>
+  <div class="contenedor">
+    <Cabecera etiqueta={sitio.textos.articulosEn} titulo={cat.nombre} emoji={cat.emoji} descripcion={cat.descripcion} color={cat.color} />
+    <div class="layout">
+      <section>
+        <div class="posts-grid posts-grid-lista">
+          {posts.map((p) => <PostCard post={p} />)}
+        </div>
+      </section>
+      <Sidebar />
+    </div>
+  </div>
+</Base>

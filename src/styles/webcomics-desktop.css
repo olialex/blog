@@ -1,0 +1,537 @@
+/* ==========================================================================
+   WEBCOMICS EN DESKTOP (> 700px):
+   Vista previa estilo launcher de juegos de PC (Heroic / Heronite):
+   banner atmosférico con fondo difuminado, portada 4:5 limpia, sinopsis,
+   botones de acción principales y estantería/lista de capítulos debajo.
+   En <= 700px se oculta .wc-escritorio (ver slides.css).
+   ========================================================================== */
+
+@media (min-width: 701px) {
+  .wc-escritorio {
+    max-width: 1120px;
+    margin: 22px auto 32px;
+    padding: 0 20px;
+  }
+
+  /* Barra superior discreta para volver al catálogo o presentar la biblioteca */
+  .wc-topbar {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px 24px;
+    margin-bottom: 18px;
+  }
+
+  .wc-topbar-titulo {
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 2px 0 4px;
+  }
+
+  .wc-topbar-eyebrow {
+    font-family: var(--font-hand);
+    font-size: 1.35rem;
+    line-height: 1.1;
+    color: var(--muted);
+  }
+
+  .wc-topbar-desc {
+    color: var(--muted);
+    font-size: 0.92rem;
+    max-width: 58ch;
+  }
+
+  .wc-topbar-count {
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .wc-crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color 0.15s ease, transform 0.15s ease;
+  }
+
+  .wc-crumb:hover {
+    color: var(--ink);
+    transform: translateX(-2px);
+  }
+
+  /* ===== STAGE PRINCIPAL ESTILO LAUNCHER (HEROIC) ===== */
+  .wc-launcher {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--r-lg);
+    border: 1px solid var(--borde);
+    background: var(--card);
+    box-shadow: var(--sombra);
+    margin-bottom: 28px;
+  }
+
+  .wc-launcher-bg {
+    position: absolute;
+    inset: -24px;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .wc-launcher-bg-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    filter: blur(34px) saturate(1.2);
+    transform: scale(1.12);
+    opacity: 0.42;
+  }
+
+  .wc-launcher-bg-fallback {
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(
+      circle at 75% 28%,
+      color-mix(in srgb, var(--c-morado) 28%, transparent),
+      transparent 65%
+    );
+  }
+
+  .wc-launcher-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+      linear-gradient(
+        98deg,
+        color-mix(in srgb, var(--card) 94%, transparent) 0%,
+        color-mix(in srgb, var(--card) 82%, transparent) 52%,
+        color-mix(in srgb, var(--card) 58%, transparent) 100%
+      ),
+      linear-gradient(
+        to top,
+        color-mix(in srgb, var(--card) 90%, transparent) 0%,
+        transparent 52%
+      );
+  }
+
+  .wc-launcher-inner {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: 230px minmax(0, 1fr);
+    gap: 28px 34px;
+    align-items: center;
+    padding: 28px 32px;
+  }
+
+  /* Carátula vertical limpia 4:5 (sin badges ni texto superpuesto) */
+  .wc-launcher-cover {
+    position: relative;
+    display: block;
+    aspect-ratio: 4 / 5;
+    border-radius: var(--r-md);
+    overflow: hidden;
+    border: 1px solid var(--borde-h);
+    background: var(--panel);
+    box-shadow: var(--sombra-h);
+    text-decoration: none;
+  }
+
+  .wc-launcher-cover-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .wc-launcher-cover:hover .wc-launcher-cover-img {
+    transform: scale(1.03);
+  }
+
+  .wc-launcher-cover-fallback {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    font-size: 3.4rem;
+    background: color-mix(in srgb, var(--c-morado) 20%, var(--card));
+  }
+
+  /* Columna derecha: metadatos limpios, título, sinopsis y botones de lanzamiento */
+  .wc-launcher-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .wc-launcher-meta {
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .wc-launcher-title {
+    font-size: clamp(1.85rem, 3.2vw, 2.65rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  .wc-launcher-desc {
+    font-size: 0.98rem;
+    line-height: 1.55;
+    color: var(--muted);
+    max-width: 58ch;
+  }
+
+  .wc-launcher-specs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 28px;
+    width: 100%;
+    padding-top: 12px;
+    margin-top: 2px;
+    border-top: 1px solid var(--borde);
+  }
+
+  .wc-spec {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .wc-spec-label {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .wc-spec-val {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .wc-launcher-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 6px;
+  }
+
+  .wc-play-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 10px 22px;
+    background: var(--c-morado);
+    color: var(--t-morado, #121212);
+    border: 1px solid color-mix(in srgb, var(--c-morado) 75%, var(--ink));
+    border-radius: var(--r-pill);
+    box-shadow: var(--sombra);
+    font-size: 0.86rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+  }
+
+  .wc-play-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--sombra-h);
+    filter: brightness(1.04);
+  }
+
+  .wc-play-tri {
+    width: 0;
+    height: 0;
+    border-style: solid;
+    border-width: 5px 0 5px 9px;
+    border-color: transparent transparent transparent currentColor;
+    flex: none;
+  }
+
+  .wc-sec-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 18px;
+    background: color-mix(in srgb, var(--bg) 72%, var(--card));
+    color: var(--ink);
+    border: 1px solid var(--borde-h);
+    border-radius: var(--r-pill);
+    font-size: 0.84rem;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .wc-sec-btn:hover {
+    background: color-mix(in srgb, var(--c-morado) 16%, var(--card));
+    border-color: color-mix(in srgb, var(--c-morado) 55%, transparent);
+    transform: translateY(-1px);
+  }
+
+  /* ===== SECCIÓN INFERIOR: CAPÍTULOS / BIBLIOTECA ===== */
+  .wc-shelf {
+    margin-top: 8px;
+  }
+
+  .wc-shelf-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .wc-shelf-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+
+  .wc-shelf-meta {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  /* Tarjetas horizontales de capítulo estilo lista de launcher */
+  .wc-caps-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .wc-cap-card {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr) auto;
+    gap: 16px;
+    align-items: center;
+    padding: 12px 16px 12px 12px;
+    background: var(--card);
+    border: 1px solid var(--borde);
+    border-radius: var(--r-md);
+    box-shadow: var(--sombra);
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  }
+
+  .wc-cap-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--sombra-h);
+    border-color: color-mix(in srgb, var(--c-morado) 55%, var(--borde-h));
+  }
+
+  .wc-cap-thumb {
+    position: relative;
+    width: 84px;
+    aspect-ratio: 4 / 5;
+    border-radius: var(--r-sm);
+    overflow: hidden;
+    border: 1px solid var(--borde);
+    background: var(--panel);
+  }
+
+  .wc-cap-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    transition: transform 0.35s ease;
+  }
+
+  .wc-cap-card:hover .wc-cap-thumb img {
+    transform: scale(1.04);
+  }
+
+  .wc-cap-thumb-fallback {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    font-size: 1.8rem;
+    background: color-mix(in srgb, var(--c-morado) 18%, var(--card));
+  }
+
+  .wc-cap-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .wc-cap-meta {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .wc-cap-title {
+    font-size: 1.04rem;
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .wc-cap-desc {
+    font-size: 0.84rem;
+    line-height: 1.42;
+    color: var(--muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .wc-cap-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--ink);
+    padding: 6px 10px;
+    border-radius: var(--r-pill);
+    border: 1px solid transparent;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, transform 0.15s ease, border-color 0.15s ease;
+  }
+
+  .wc-cap-card:hover .wc-cap-cta {
+    background: color-mix(in srgb, var(--c-morado) 18%, transparent);
+    border-color: color-mix(in srgb, var(--c-morado) 40%, transparent);
+    transform: translateX(2px);
+  }
+
+  /* Estantería de biblioteca en /webcomics/ cuando hay 2 o más series */
+  .wc-lib-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 16px;
+  }
+
+  .wc-lib-item {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    background: var(--card);
+    border: 1px solid var(--borde);
+    border-radius: var(--r-md);
+    box-shadow: var(--sombra);
+    cursor: pointer;
+    text-align: left;
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .wc-lib-item:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--sombra-h);
+    border-color: var(--borde-h);
+  }
+
+  .wc-lib-item.activa {
+    border-color: var(--c-morado);
+    box-shadow: 0 0 0 1px var(--c-morado), var(--sombra);
+  }
+
+  .wc-lib-thumb {
+    aspect-ratio: 4 / 5;
+    width: 100%;
+    border-radius: var(--r-sm);
+    overflow: hidden;
+    border: 1px solid var(--borde);
+    background: var(--panel);
+  }
+
+  .wc-lib-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .wc-lib-name {
+    font-size: 0.92rem;
+    font-weight: 800;
+    line-height: 1.2;
+    color: var(--ink);
+  }
+
+  .wc-lib-sub {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  /* Estado vacío en desktop */
+  .wc-empty-stage {
+    padding: 44px 28px;
+    text-align: center;
+    background: var(--card);
+    border: 1px dashed var(--borde-h);
+    border-radius: var(--r-lg);
+    box-shadow: var(--sombra);
+  }
+
+  .wc-empty-emoji {
+    font-size: 2.6rem;
+    margin-bottom: 8px;
+  }
+
+  /* Breakpoint intermedio (701px - 990px, incluye vista "Desktop site" móvil ~980px) */
+  @media (max-width: 990px) {
+    .wc-launcher-inner {
+      grid-template-columns: 185px minmax(0, 1fr);
+      gap: 22px 24px;
+      padding: 22px 24px;
+    }
+
+    .wc-caps-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+}

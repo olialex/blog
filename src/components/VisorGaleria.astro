@@ -1,0 +1,136 @@
+---
+import Icono from './Icono.astro';
+import '../styles/galeria.css';
+
+const { datos = [], albumes = null, contexto = 'album', textos = {} } = Astro.props;
+const cueHistoria = textos.cueHistoria || 'Baja con la rueda o pulsa ↓';
+const tituloExtras = textos.tituloExtras || 'Model sheets y extras';
+const esArticulo = contexto === 'articulo';
+const tieneTira = esArticulo ? true : datos.length > 1;
+const payloadDatos = esArticulo ? { modo: 'articulo', albumes: albumes || {} } : datos;
+---
+
+<div class="visor" id="visor" hidden role="dialog" aria-modal="true" aria-label="Visor de fotos">
+  <div class="visor-glow" aria-hidden="true"></div>
+
+  <div class="visor-escena">
+    <div class="visor-pista">
+      <figure class="visor-comp-pane" hidden>
+        <img class="visor-img-comp" alt="" draggable="false" />
+        <figcaption class="visor-comp-cap"></figcaption>
+      </figure>
+      <figure class="visor-main-pane">
+        <img class="visor-img" alt="" draggable="false" />
+        <figcaption class="visor-comp-cap visor-comp-cap-main" hidden></figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <div class="visor-barra">
+    <div class="visor-barra-izq">
+      <button type="button" class="visor-btn" data-v="cerrar" aria-label="Cerrar (Esc)" title="Cerrar (Esc)">
+        <Icono nombre="cerrar" tamano={20} />
+      </button>
+      <button type="button" class="visor-volver-obra" data-v="volver-obra" hidden>
+        <Icono nombre="flecha-izquierda" tamano={15} />
+        <span class="visor-volver-txt">Volver a la obra</span>
+      </button>
+    </div>
+
+    <span class="visor-cuenta"></span>
+
+    <span class="visor-acciones">
+      {tieneTira && (
+        <button type="button" class="visor-btn" data-v="tira" aria-label="Miniaturas (T)" title="Miniaturas (T)">
+          <Icono nombre="lista" tamano={19} />
+        </button>
+      )}
+      <button type="button" class="visor-btn" data-v="compartir" aria-label="Compartir" title="Compartir">
+        <Icono nombre="compartir" tamano={20} />
+      </button>
+      <button type="button" class="visor-btn visor-zoom" data-v="menos" aria-label="Alejar" title="Alejar (-)">
+        <Icono nombre="zoom-menos" tamano={20} />
+      </button>
+      <button type="button" class="visor-btn visor-zoom" data-v="mas" aria-label="Acercar" title="Acercar (+ o rueda del ratón)">
+        <Icono nombre="zoom-mas" tamano={20} />
+      </button>
+      <button type="button" class="visor-btn" data-v="info" aria-label="Ficha de la imagen (i)" title="Ficha de la imagen (i)">
+        <Icono nombre="info" tamano={20} />
+      </button>
+    </span>
+  </div>
+
+  <div class="visor-extra-bar" hidden>
+    <div class="visor-extra-tabs"></div>
+    <button type="button" class="visor-comp-btn" data-v="comparar" hidden>Comparar lado a lado</button>
+  </div>
+
+  <button type="button" class="visor-nav visor-ant" data-v="ant" aria-label="Anterior">
+    <Icono nombre="chevron-izquierda" tamano={26} />
+  </button>
+  <button type="button" class="visor-nav visor-sig" data-v="sig" aria-label="Siguiente">
+    <Icono nombre="chevron-derecha" tamano={26} />
+  </button>
+
+  <div class="visor-filmstrip" hidden aria-label="Miniaturas"></div>
+
+  <div class="visor-hud">
+    <div class="visor-hud-copy">
+      <a class="visor-album-link" data-v-album hidden></a>
+      <p class="visor-hud-sub" hidden></p>
+      <h2 class="visor-hud-titulo"></h2>
+      <p class="visor-hud-resumen" hidden></p>
+    </div>
+    <span class="visor-hud-cue" hidden>{cueHistoria}</span>
+  </div>
+
+  <div class="visor-swipe-cue" hidden aria-hidden="true">
+    <span class="visor-swipe-bar"></span>
+    <span>Desliza hacia arriba para ver la ficha</span>
+  </div>
+
+  <section class="visor-story-sheet" aria-label="Ficha e historia de la imagen">
+    <div class="visor-story-bar">
+      <span class="visor-story-meta-top">
+        <span class="visor-story-obra"></span>
+        <span class="visor-story-sep">·</span>
+        <span class="visor-story-cuenta"></span>
+      </span>
+      <div class="visor-story-bar-right">
+        <button type="button" class="visor-btn" data-v="compartir" aria-label="Compartir" title="Compartir">
+          <Icono nombre="compartir" tamano={18} />
+        </button>
+        <button type="button" class="visor-btn" data-v="cerrar-historia" aria-label="Volver al visor de imagen (Esc)" title="Volver al visor (Esc)">
+          <Icono nombre="cerrar" tamano={18} />
+        </button>
+      </div>
+    </div>
+
+    <div class="visor-story-scroll">
+      <div class="visor-story-body">
+        <div class="visor-story-main">
+          <p class="visor-sub"></p>
+          <h2 class="visor-titulo"></h2>
+          <div class="visor-story-meta">
+            <span class="visor-fecha"></span>
+            <span class="visor-etq"></span>
+          </div>
+          <div class="visor-desc"></div>
+          <p class="visor-story-vacio" hidden>Esta imagen todavía no tiene historia añadida.</p>
+        </div>
+
+        <aside class="visor-story-extras" hidden>
+          <h3 class="visor-extras-head">{tituloExtras}</h3>
+          <div class="visor-extras-grid"></div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <div class="visor-aviso" role="status" hidden></div>
+</div>
+
+<script id="galeria-datos" type="application/json" set:html={JSON.stringify(payloadDatos).replace(/</g, '\\u003c')} />
+<script>
+  import '../scripts/visor.js';
+</script>

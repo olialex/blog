@@ -1,0 +1,48 @@
+---
+import { ruta } from '../lib/utils.js';
+import { sitio } from '../../sitio.js';
+import Icono from './Icono.astro';
+
+const anio = new Date().getFullYear();
+---
+
+<footer class="footer">
+  <div class="footer-caja">
+    <div class="footer-marca">
+      <a class="footer-brand-link" href={ruta('/')}>{sitio.nombre}</a>
+      <p>{sitio.descripcion}</p>
+      <a class="footer-top-link" href="#contenido">
+        <span>Volver arriba</span>
+        <span aria-hidden="true">↑</span>
+      </a>
+    </div>
+
+    <nav class="footer-col" aria-label="Explorar el sitio">
+      <h2 class="footer-col-titulo">Explorar</h2>
+      <ul class="footer-enlaces">
+        {sitio.pie.enlaces.map((e) => <li><a href={ruta(e.url)}>{e.texto}</a></li>)}
+      </ul>
+    </nav>
+
+    <div class="footer-col">
+      <h2 class="footer-col-titulo">Conectar</h2>
+      <ul class="footer-redes">
+        <li>
+          <a href={ruta('/rss/')} aria-label={sitio.textos.suscribirseRss ?? 'RSS'} title="Canal RSS (cómo suscribirse)">
+            <Icono nombre="rss" tamano={18} />
+          </a>
+        </li>
+        {
+          sitio.autor.redes.map((r) => (
+            <li>
+              <a href={r.url} target="_blank" rel="noopener noreferrer" aria-label={r.nombre || r.icono} title={r.nombre || r.icono}>
+                {r.icono ? <Icono nombre={r.icono} tamano={20} /> : r.nombre}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </div>
+  <p class="footer-copy">© {anio} {sitio.nombre} • {sitio.pie.texto}</p>
+</footer>

@@ -1,0 +1,170 @@
+---
+import '../styles/global.css';
+import '../styles/iconos.css';
+import '../styles/header.css';
+import '../styles/explorador.css';
+import '../styles/cards.css';
+import '../styles/sidebar.css';
+import '../styles/single.css';
+import '../styles/comic.css';
+import '../styles/fuentes.css'; // fuentes propias (las gestiona el panel)
+import '../styles/hover.css'; // ← la clase .hover-opacidad vive solo aquí. Quita esta línea para desactivarla
+import { sitio } from '../../sitio.js';
+import Navbar from '../components/Navbar.astro';
+import Footer from '../components/Footer.astro';
+import { cssTema, ruta } from '../lib/utils.js';
+import { urlImagen, metaDe } from '../lib/imagenes.js';
+import {
+  construirMetaOpenGraph,
+  elegirImagenSeo,
+  normalizarTextoSeo,
+  resolverConfigFavicon,
+  tipoMimeFavicon,
+} from '../lib/seo.js';
+
+const {
+  titulo,
+  descripcion = sitio.descripcion,
+  imagen,
+  imagenesCandidatas = [],
+  imagenAlt,
+  tipo = 'website',
+  noindex = false,
+  fechaPublicacion = '',
+  fechaActualizacion = '',
+  seccion = '',
+  etiquetas = [],
+  jsonLd = null,
+} = Astro.props;
+
+// Fuentes propias (woff2 de src/fonts): se precargan para que lleguen antes del primer dibujo
+const fuentesPropias = Object.values(import.meta.glob('../fonts/*.woff2', { query: '?url', import: 'default', eager: true }));
+
+const descSeo = normalizarTextoSeo(descripcion || sitio.descripcion, 160);
+const canonica = new URL(Astro.url.pathname, Astro.site).href;
+const faviconCfg = resolverConfigFavicon(sitio.favicon);
+const faviconHref = faviconCfg.esSvg
+  ? ruta(faviconCfg.rutaOriginal)
+  : faviconCfg.esExterna
+    ? faviconCfg.rutaOriginal
+    : await urlImagen(faviconCfg.rutaOriginal, 192, 'png');
+const faviconType = faviconCfg.esSvg
+  ? 'image/svg+xml'
+  : faviconCfg.esExterna
+    ? tipoMimeFavicon(faviconCfg.rutaOriginal)
+    : metaDe(faviconCfg.rutaOriginal)
+      ? 'image/png'
+      : tipoMimeFavicon(faviconCfg.rutaOriginal);
+const imgFinal = elegirImagenSeo({
+  imagenPagina: imagen,
+  candidatas: imagenesCandidatas,
+  imagenSitio: sitio.imagenCompartir,
+  avatarAutor: sitio.autor?.avatar,
+});
+// Imagen al compartir: si está en src/assets se genera una versión JPG de 1200px
+const imgAbsoluta = imgFinal
+  ? imgFinal.startsWith('http')
+    ? imgFinal
+    : new URL(await urlImagen(imgFinal, 1200, 'jpeg'), Astro.site).href
+  : '';
+
+const og = construirMetaOpenGraph({
+  tituloPagina: titulo,
+  nombreSitio: sitio.nombre,
+  descripcion: descSeo,
+  urlCanonica: canonica,
+  tipo,
+  idioma: sitio.idioma,
+  imagenUrl: imgAbsoluta,
+  imagenAlt: imagenAlt || (titulo ? `${titulo} · ${sitio.nombre}` : sitio.nombre),
+  autor: sitio.autor?.nombre,
+  fechaPublicacion,
+  fechaActualizacion,
+  seccion,
+  etiquetas,
+});
+
+const jsonLdFinal = jsonLd
+  ? jsonLd
+  : !noindex
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'WebPage',
+        name: og.title,
+        description: descSeo,
+        url: canonica,
+        inLanguage: sitio.idioma,
+        ...(imgAbsoluta ? { primaryImageOfPage: imgAbsoluta } : {}),
+      }
+    : null;
+---
+
+<!doctype html>
+<html lang={sitio.idioma} data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{og.title}</title>
+    <meta name="description" content={og.description} />
+    <meta name="author" content={sitio.autor.nombre} />
+    <link rel="canonical" href={canonica} />
+    <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'} />
+    <link rel="icon" type={faviconType} href={faviconHref} />
+    <link rel="shortcut icon" href={faviconHref} />
+    <link rel="apple-touch-icon" href={faviconHref} />
+    <link rel="sitemap" href={ruta('/sitemap-index.xml')} />
+    <link rel="alternate" type="application/rss+xml" title={sitio.nombre} href={ruta('/rss.xml')} />
+
+    <meta property="og:type" content={og.type} />
+    <meta property="og:locale" content={og.locale} />
+    <meta property="og:title" content={og.title} />
+    <meta property="og:description" content={og.description} />
+    <meta property="og:url" content={og.url} />
+    <meta property="og:site_name" content={og.siteName} />
+    {og.image && <meta property="og:image" content={og.image} />}
+    {og.image && <meta property="og:image:alt" content={og.imageAlt} />}
+
+    {og.article?.publishedTime && <meta property="article:published_time" content={og.article.publishedTime} />}
+    {og.article?.modifiedTime && <meta property="article:modified_time" content={og.article.modifiedTime} />}
+    {og.article?.author && <meta property="article:author" content={og.article.author} />}
+    {og.article?.section && <meta property="article:section" content={og.article.section} />}
+    {og.article?.tags.map((tag) => <meta property="article:tag" content={tag} />)}
+
+    <meta name="twitter:card" content={og.twitterCard} />
+    <meta name="twitter:title" content={og.title} />
+    <meta name="twitter:description" content={og.description} />
+    {og.image && <meta name="twitter:image" content={og.image} />}
+    {og.image && <meta name="twitter:image:alt" content={og.imageAlt} />}
+
+    {jsonLdFinal && <script type="application/ld+json" set:html={JSON.stringify(jsonLdFinal).replace(/</g, '\\u003c')} />}
+
+    {fuentesPropias.map((u) => <link rel="preload" as="font" type="font/woff2" href={u} crossorigin />)}
+    {sitio.fuentes.url && <link rel="preconnect" href="https://fonts.googleapis.com" />}
+    {sitio.fuentes.url && <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />}
+    {sitio.fuentes.url && <link rel="stylesheet" href={sitio.fuentes.url} />}
+
+    <style is:inline set:html={cssTema()}></style>
+
+    <script is:inline define:vars={{ inicial: sitio.tema.inicial, permitir: sitio.tema.modoOscuro }}>
+      try {
+        var guardado = permitir ? localStorage.getItem('tema') : null;
+        var sistemaOscuro = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var tema = guardado || (inicial === 'sistema' ? (sistemaOscuro ? 'dark' : 'light') : inicial === 'oscuro' ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', tema);
+      } catch (e) {}
+    </script>
+
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip-link" href="#contenido">Saltar al contenido</a>
+    <Navbar />
+    <main id="contenido">
+      <slot />
+    </main>
+    <Footer />
+    <script>
+      import '../scripts/enlaces-externos.js';
+    </script>
+  </body>
+</html>

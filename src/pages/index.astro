@@ -1,0 +1,298 @@
+---
+import Base from '../layouts/Base.astro';
+import PostCard from '../components/PostCard.astro';
+import Newsletter from '../components/Newsletter.astro';
+import SerieCard from '../components/SerieCard.astro';
+import Foto from '../components/Foto.astro';
+import Icono from '../components/Icono.astro';
+import { sitio } from '../../sitio.js';
+import {
+  getPosts,
+  contarCategorias,
+  seriesDe,
+  ruta,
+  categoriaInfo,
+  formatoFecha,
+  portadaDe,
+  tiempoLectura,
+  urlPost,
+} from '../lib/utils.js';
+import { seleccionarArticulosInicio } from '../lib/articulos-filtro.js';
+import { claseRejillaWebcomics } from '../lib/webcomics-vista.js';
+import { construirJsonLdWebSite } from '../lib/seo.js';
+
+const todosPosts = await getPosts();
+const nDest = sitio.home.cantidadDestacados ?? 3;
+const nMovil = Math.min(sitio.home.cantidadDestacadosMovil ?? 2, nDest); // en móvil solo se ven estos
+const { articulos: posts, destacados, ultimos } = seleccionarArticulosInicio(todosPosts, {
+  mostrarDestacado: Boolean(sitio.home.mostrarDestacado),
+  cantidadDestacados: nDest,
+  cantidadUltimos: sitio.home.cantidadUltimos,
+});
+const series = seriesDe(todosPosts);
+const seriesInicio = series.slice(0, 6);
+const claseGridWebcomics = claseRejillaWebcomics(seriesInicio.length);
+const categorias = contarCategorias(posts);
+const primerAnio = posts.length ? posts[posts.length - 1].data.fecha.getUTCFullYear() : new Date().getFullYear();
+const h = sitio.hero;
+const t = sitio.textos;
+// Orden de las secciones (sitio.home.orden). Las que no aparezcan van al final.
+const base = ['destacado', 'ultimos', 'webcomics', 'temas', 'autor', 'newsletter'];
+const lista = sitio.home.orden ?? base;
+const orden = (n) => `order:${lista.includes(n) ? lista.indexOf(n) : 50 + base.indexOf(n)}`;
+
+const imagenesHome = [...destacados, ...ultimos].map((p) => portadaDe(p)).filter(Boolean);
+const primerPostConFoto = [...destacados, ...ultimos].find((p) => Boolean(portadaDe(p)));
+const jsonLdHome = construirJsonLdWebSite({
+  nombreSitio: sitio.nombre,
+  descripcion: sitio.descripcion,
+  urlSitio: new URL(ruta('/'), Astro.site).href,
+  idioma: sitio.idioma,
+  autorNombre: sitio.autor.nombre,
+  urlBusqueda: new URL(ruta('/articulos/'), Astro.site).href,
+});
+---
+
+<Base
+  imagenesCandidatas={imagenesHome}
+  imagenAlt={primerPostConFoto?.data.portadaAlt || primerPostConFoto?.data.titulo || sitio.nombre}
+  jsonLd={jsonLdHome}
+>
+  <!-- ============ HERO ============ -->
+  <section class="hero">
+    <div class="handwritten-label">{sitio.eslogan}</div>
+
+    <div>
+      <div class="pixel-title-box">
+        {h.insignias.map((i) => <span class={`floating-badge badge-${i.posicion}`} style={`--acento:var(--c-${i.color})`}>{i.texto}</span>)}
+        <h1>{sitio.nombre}</h1>
+      </div>
+    </div>
+
+    <h2 class="hero-tagline">
+      {h.fraseInicio}
+      <span class="resaltado">{h.resaltado}</span>
+      {h.fraseFin}
+    </h2>
+
+    <a class="btn-cta" href={ruta(h.boton.url)}>
+      <span>{h.boton.texto}</span>
+      {h.boton.icono && <Icono nombre={h.boton.icono} tamano={16} />}
+    </a>
+
+    {
+      h.mostrarAutor && (
+        <div class="hero-autor">
+          <Foto src={sitio.autor.avatar} alt={sitio.autor.nombre} widths={[32, 64, 96]} sizes="32px" />
+          <span>
+            {t.escritoPor} <strong>{sitio.autor.nombre}</strong> · {sitio.autor.ubicacion}
+          </span>
+        </div>
+      )
+    }
+
+    {
+      h.mostrarEstadisticas && (
+        <ul class="estadisticas">
+          <li>
+            <strong>{posts.length}</strong> {t.articulos}
+          </li>
+          <li>
+            <strong>{categorias.length}</strong> {t.temasPlural}
+          </li>
+          <li>
+            {t.desde} <strong>{primerAnio}</strong>
+          </li>
+        </ul>
+      )
+    }
+  </section>
+
+  <div class="home-orden">
+
+  <!-- ============ DESTACADO ============ -->
+  {
+    sitio.home.mostrarDestacado && destacados.length > 0 && (
+      <section class="seccion" id="destacado" style={orden('destacado')}>
+        {t.destacadosTitulo !== '' && (
+          <div class="section-title-wrap">
+            <div>
+              <span class="badge-icon">{t.destacado}</span>
+              <h2 class="section-title">{t.destacadosTitulo ?? 'Destacados'}</h2>
+            </div>
+          </div>
+        )}
+        <div class:list={['destacados-bento', { uno: destacados.length === 1 }]}>
+          {(() => {
+            const p = destacados[0];
+            const cat = categoriaInfo(p.data.categoria);
+            const img = portadaDe(p);
+            const mins = tiempoLectura(p.body);
+            return (
+              <article class="dest-lead" style={`--acento:var(--c-${cat.color})`}>
+                <a class="dest-lead-link" href={urlPost(p)}>
+                  <div class="dest-lead-media">
+                    {img ? (
+                      <Foto
+                        class="dest-lead-img"
+                        src={img}
+                        alt={p.data.portadaAlt || p.data.titulo}
+                        widths={[400, 720, 1000]}
+                        sizes="(max-width: 860px) 100vw, 620px"
+                        loading="eager"
+                        decoding="async"
+                      />
+                    ) : (
+                      <span class="dest-lead-fallback" aria-hidden="true">{cat.emoji}</span>
+                    )}
+                  </div>
+                  <div class="dest-lead-body">
+                    <p class="dest-meta">
+                      <span class="dest-dot" aria-hidden="true"></span>
+                      <span>{cat.nombre}</span>
+                      <span aria-hidden="true">·</span>
+                      <time datetime={p.data.fecha.toISOString()}>{formatoFecha(p.data.fecha)}</time>
+                      <span aria-hidden="true">·</span>
+                      <span>{mins} min</span>
+                    </p>
+                    <h3 class="dest-lead-titulo">{p.data.titulo}</h3>
+                    {p.data.descripcion && <p class="dest-lead-desc">{p.data.descripcion}</p>}
+                    <span class="dest-lead-cta">
+                      <span>{t.leerArticulo}</span>
+                    </span>
+                  </div>
+                </a>
+              </article>
+            );
+          })()}
+
+          {destacados.length > 1 && (
+            <div class="dest-stack">
+              {destacados.slice(1).map((p, idx) => {
+                const cat = categoriaInfo(p.data.categoria);
+                const img = portadaDe(p);
+                const mins = tiempoLectura(p.body);
+                return (
+                  <article
+                    class:list={['dest-side', { 'solo-escritorio': idx + 1 >= nMovil }]}
+                    style={`--acento:var(--c-${cat.color})`}
+                  >
+                    <a class="dest-side-link" href={urlPost(p)}>
+                      <div class="dest-side-media">
+                        {img ? (
+                          <Foto
+                            class="dest-side-img"
+                            src={img}
+                            alt={p.data.portadaAlt || p.data.titulo}
+                            widths={[200, 360]}
+                            sizes="112px"
+                            loading="eager"
+                            decoding="async"
+                          />
+                        ) : (
+                          <span class="dest-side-fallback" aria-hidden="true">{cat.emoji}</span>
+                        )}
+                      </div>
+                      <div class="dest-side-body">
+                        <p class="dest-meta">
+                          <span class="dest-dot" aria-hidden="true"></span>
+                          <span>{cat.nombre}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{formatoFecha(p.data.fecha)}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{mins} min</span>
+                        </p>
+                        <h3 class="dest-side-titulo">{p.data.titulo}</h3>
+                        {p.data.descripcion && <p class="dest-side-desc">{p.data.descripcion}</p>}
+                      </div>
+                      <span class="dest-side-flecha" aria-hidden="true">
+                        <Icono nombre="flecha-derecha" tamano={15} />
+                      </span>
+                    </a>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+    )
+  }
+
+  <!-- ============ WEBCOMICS ============ -->
+  {
+    sitio.home.mostrarWebcomics && series.length > 0 && (
+      <section class="seccion" id="webcomics" style={orden('webcomics')}>
+        <div class="section-title-wrap">
+          <div>
+            <span class="badge-icon">{t.comic}</span>
+            <h2 class="section-title">{t.webcomicsTitulo}</h2>
+          </div>
+          <p class="ver-todos"><a class="read-article-link" href={ruta('/webcomics/')}>{t.verTodosComics}</a></p>
+        </div>
+        <div class:list={['wc-home-grid', claseGridWebcomics]}>
+          {seriesInicio.map((s) => <SerieCard serie={s} unica={seriesInicio.length === 1} />)}
+        </div>
+      </section>
+    )
+  }
+
+  <!-- ============ ÚLTIMOS ARTÍCULOS ============ -->
+  <section class="seccion" id="articulos" style={orden('ultimos')}>
+    <div class="section-title-wrap">
+      <div>
+        <span class="badge-icon">{t.nuevo}</span>
+        <h2 class="section-title">{t.ultimos}</h2>
+      </div>
+      <p class="ver-todos"><a class="read-article-link" href={ruta('/articulos/')}>{t.verTodos}</a></p>
+    </div>
+
+    <div class="posts-grid">
+      {ultimos.map((p) => <PostCard post={p} />)}
+    </div>
+
+  </section>
+
+
+  <!-- ============ TEMAS ============ -->
+  {
+    sitio.home.mostrarTemas && categorias.length > 0 && (
+      <section class="seccion" id="temas" style={orden('temas')}>
+        <div class="section-title-wrap">
+          <h2 class="section-title">{t.temas}</h2>
+        </div>
+        <p class="seccion-sub">{t.temasSub}</p>
+        <div class="temas-grid">
+          {categorias.map((c) => (
+            <a class="tema-card cinta" href={ruta(`/categorias/${c.clave}/`)} style={`--acento:var(--c-${c.color})`}>
+              <span class="tema-emoji">{c.emoji}</span>
+              <strong>{c.nombre}</strong>
+              <small>{c.descripcion}</small>
+              <span class="contador">{c.total} {c.total === 1 ? (t.temaDeUno ?? t.temaDe) : t.temaDe}</span>
+            </a>
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  <!-- ============ QUIÉN ESCRIBE ============ -->
+  {
+    sitio.home.mostrarAutor && (
+      <section class="seccion" id="autor" style={orden('autor')}>
+        <div class="autor-franja cinta">
+          <Foto class="autor-foto" src={sitio.autor.avatar} alt={sitio.autor.nombre} widths={[160, 320, 480]} sizes="160px" loading="lazy" decoding="async" />
+          <div>
+            <div class="handwritten-label">{t.autorSeccion}</div>
+            <h2 class="autor-nombre">{sitio.autor.nombre}</h2>
+            <p>{sitio.autor.bio}</p>
+            <a class="read-article-link" href={ruta('/sobre-mi/')}>{t.verMas}</a>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  {sitio.home.mostrarNewsletter && <div style={orden('newsletter')}><Newsletter /></div>}
+  </div>
+</Base>

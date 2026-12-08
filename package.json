@@ -1,0 +1,23 @@
+{
+  "name": "mi-blog",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "lint": "node --check sitio.js && node --check astro.config.mjs && node --check src/lib/utils.js && node --check panel/servidor.mjs",
+    "panel": "node panel/servidor.mjs",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/mdx": "^3.1.0",
+    "@astrojs/rss": "^4.0.9",
+    "@astrojs/sitemap": "3.2.1",
+    "astro": "^4.16.18"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.5"
+  }
+}

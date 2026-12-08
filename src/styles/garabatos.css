@@ -1,0 +1,153 @@
+/* ==========================================================================
+   MIS GARABATOS — Mismo diseño de fotos de "Mis Dibujos" (.filas / .foto),
+   sin álbumes ni visor de fichas: cada portada muestra su título encima
+   con contraste legible, efecto hover y enlace externo en pestaña nueva.
+   ========================================================================== */
+
+.gp-filas {
+  --alto: var(--gp-alto, 200px);
+}
+
+.gp-foto-card {
+  background: color-mix(in srgb, var(--c-morado) 10%, var(--card));
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+}
+
+.gp-foto-card[href] {
+  cursor: pointer;
+}
+
+.gp-foto-card[href]:hover,
+.gp-foto-card[href]:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: var(--sombra-h);
+}
+
+.gp-foto-card:hover img,
+.gp-foto-card:focus-visible img {
+  transform: scale(1.05);
+}
+
+.gp-foto-card.gp-sin-enlace {
+  cursor: default;
+}
+
+.gp-ext-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(12, 13, 18, 0.58);
+  color: #fff;
+  opacity: 0.82;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+}
+
+.gp-foto-card:hover .gp-ext-dot,
+.gp-foto-card:focus-visible .gp-ext-dot {
+  opacity: 1;
+  transform: translate(1px, -1px) scale(1.08);
+  background: rgba(12, 13, 18, 0.88);
+}
+
+.gp-titulo-overlay {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 2;
+  padding: 28px 12px 10px;
+  background: linear-gradient(
+    to top,
+    rgba(8, 9, 13, 0.88) 0%,
+    rgba(8, 9, 13, 0.48) 58%,
+    transparent 100%
+  );
+  color: #fff;
+  pointer-events: none;
+  transition: background 0.2s ease, padding-bottom 0.2s ease;
+}
+
+.gp-foto-card:hover .gp-titulo-overlay,
+.gp-foto-card:focus-visible .gp-titulo-overlay {
+  background: linear-gradient(
+    to top,
+    rgba(8, 9, 13, 0.94) 0%,
+    rgba(8, 9, 13, 0.58) 65%,
+    transparent 100%
+  );
+}
+
+.gp-titulo-txt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 0.86rem;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gp-foto-card:hover .gp-titulo-txt,
+.gp-foto-card:focus-visible .gp-titulo-txt {
+  transform: translateY(-2px);
+}
+
+.gp-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px;
+  text-align: center;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--c-morado) 10%, var(--card));
+}
+
+.gp-fallback[hidden] {
+  display: none;
+}
+
+.gp-foto-card img[hidden] {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .gp-filas {
+    --alto: 135px;
+  }
+
+  .gp-ext-dot {
+    top: 5px;
+    right: 5px;
+    width: 20px;
+    height: 20px;
+  }
+
+  .gp-titulo-overlay {
+    padding: 22px 9px 7px;
+  }
+
+  .gp-titulo-txt {
+    font-size: 0.78rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-foto-card,
+  .gp-ext-dot,
+  .gp-titulo-overlay,
+  .gp-titulo-txt {
+    transition: none;
+  }
+}

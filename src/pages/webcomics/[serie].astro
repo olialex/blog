@@ -1,0 +1,193 @@
+---
+import '../../styles/webcomics-desktop.css';
+import Base from '../../layouts/Base.astro';
+import CarruselMovil from '../../components/CarruselMovil.astro';
+import Foto from '../../components/Foto.astro';
+import Icono from '../../components/Icono.astro';
+import { sitio } from '../../../sitio.js';
+import { getPosts, seriesDe, urlPost, portadaDe, formatoFecha, ruta } from '../../lib/utils.js';
+import { urlImagen } from '../../lib/imagenes.js';
+import {
+  etiquetaConteoCapitulos,
+  etiquetaModoLectura,
+  etiquetaUltimoCapitulo,
+  resumenSerie,
+} from '../../lib/webcomics-vista.js';
+
+export async function getStaticPaths() {
+  const series = seriesDe(await getPosts());
+  return series.map((s) => ({ params: { serie: s.slug }, props: { datos: s } }));
+}
+
+const { datos } = Astro.props;
+const t = sitio.textos;
+const w = sitio.webcomics;
+const primero = datos.capitulos[0];
+const ultimo = datos.ultimo;
+const n = datos.capitulos.length;
+const colores = ['rosa', 'azul', 'verde', 'naranja', 'morado', 'amarillo'];
+
+const etiquetaSerie = etiquetaConteoCapitulos(n, t);
+const textoUltimo = etiquetaUltimoCapitulo(ultimo, t);
+const fechaUltimo = formatoFecha(ultimo.data.fecha);
+const metaSerie = resumenSerie(datos, fechaUltimo, t);
+const formatoSerie = etiquetaModoLectura(primero.data.comic);
+const fondoUrl = datos.portada ? await urlImagen(datos.portada, 1200) : null;
+
+const items = datos.capitulos.map((c, i) => {
+  const numCap = c.data.comic.capitulo ? `${t.capitulo} ${c.data.comic.capitulo}` : '';
+  const fecha = formatoFecha(c.data.fecha);
+  return {
+    titulo: c.data.titulo,
+    meta: numCap ? `${numCap} · ${fecha}` : fecha,
+    imagen: portadaDe(c) || datos.portada,
+    alt: c.data.portadaAlt || c.data.titulo,
+    href: urlPost(c),
+    color: colores[i % colores.length],
+  };
+});
+const imagenesSerie = [datos.portada, ...datos.capitulos.map((c) => portadaDe(c))].filter(Boolean);
+const jsonLdSerie = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: datos.nombre,
+  description: primero.data.descripcion || w.descripcion,
+  url: new URL(ruta(`/webcomics/${datos.slug}/`), Astro.site).href,
+  inLanguage: sitio.idioma,
+};
+---
+
+<Base
+  titulo={datos.nombre}
+  descripcion={primero.data.descripcion || w.descripcion}
+  imagen={datos.portada}
+  imagenesCandidatas={imagenesSerie}
+  imagenAlt={datos.nombre}
+  jsonLd={jsonLdSerie}
+>
+  <!-- ===== MÓVIL (<= 700px): carrusel intacto ===== -->
+  <CarruselMovil
+    etiqueta={etiquetaSerie}
+    titulo={datos.nombre}
+    descripcion={primero.data.descripcion}
+    emoji={w.emoji}
+    color="morado"
+    items={items}
+    boton={t.leerCapitulo ?? 'LEER CAPÍTULO'}
+    vacio={w.vacio}
+  />
+
+  <!-- ===== ESCRITORIO (> 700px): vista previa estilo launcher (Heroic) ===== -->
+  <div class="contenedor wc-escritorio">
+    <a class="wc-crumb" href={ruta('/webcomics/')}>
+      <Icono nombre="flecha-izquierda" tamano={15} />
+      <span>{w.titulo}</span>
+    </a>
+
+    <section class="wc-launcher" aria-label={datos.nombre}>
+      <div class="wc-launcher-bg" aria-hidden="true">
+        {fondoUrl ? (
+          <img class="wc-launcher-bg-img" src={fondoUrl} alt="" />
+        ) : (
+          <div class="wc-launcher-bg-fallback"></div>
+        )}
+      </div>
+      <div class="wc-launcher-scrim" aria-hidden="true"></div>
+
+      <div class="wc-launcher-inner">
+        <a class="wc-launcher-cover" href={urlPost(primero)} aria-label={datos.nombre}>
+          {datos.portada ? (
+            <Foto
+              class="wc-launcher-cover-img"
+              src={datos.portada}
+              alt={datos.nombre}
+              widths={[360, 640]}
+              sizes="230px"
+              loading="eager"
+              decoding="async"
+            />
+          ) : (
+            <span class="wc-launcher-cover-fallback" aria-hidden="true">{w.emoji || '💬'}</span>
+          )}
+        </a>
+
+        <div class="wc-launcher-info">
+          <p class="wc-launcher-meta">{metaSerie}</p>
+          <h1 class="wc-launcher-title">{datos.nombre}</h1>
+          {primero.data.descripcion && <p class="wc-launcher-desc">{primero.data.descripcion}</p>}
+
+          <div class="wc-launcher-specs">
+            <div class="wc-spec">
+              <span class="wc-spec-label">{t.lectura ?? 'Formato'}</span>
+              <span class="wc-spec-val">{formatoSerie}</span>
+            </div>
+            <div class="wc-spec">
+              <span class="wc-spec-label">{t.verCapitulos ?? 'Capítulos'}</span>
+              <span class="wc-spec-val">{etiquetaSerie}</span>
+            </div>
+            {n > 1 && (
+              <div class="wc-spec">
+                <span class="wc-spec-label">{t.ultimoCap}</span>
+                <span class="wc-spec-val">{textoUltimo}</span>
+              </div>
+            )}
+          </div>
+
+          <div class="wc-launcher-actions">
+            <a class="wc-play-btn" href={urlPost(primero)}>
+              <span class="wc-play-tri" aria-hidden="true"></span>
+              <span>{t.empezarLeer}</span>
+            </a>
+            {n > 1 && (
+              <a class="wc-sec-btn" href={urlPost(ultimo)}>
+                <span>{t.ultimoCap}: {textoUltimo}</span>
+                <Icono nombre="flecha-derecha" tamano={15} />
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wc-shelf" aria-label={t.verCapitulos}>
+      <div class="wc-shelf-head">
+        <h2 class="wc-shelf-title">{t.verCapitulos}</h2>
+        <span class="wc-shelf-meta">{etiquetaSerie}</span>
+      </div>
+
+      <div class="wc-caps-grid">
+        {datos.capitulos.map((c, idx) => {
+          const numCap = c.data.comic.capitulo ? `${t.capitulo} ${c.data.comic.capitulo}` : '';
+          const metaCap = [numCap, formatoFecha(c.data.fecha), etiquetaModoLectura(c.data.comic)]
+            .filter(Boolean)
+            .join(' · ');
+          const thumb = portadaDe(c) || datos.portada;
+          return (
+            <a class="wc-cap-card" href={urlPost(c)}>
+              <div class="wc-cap-thumb">
+                {thumb ? (
+                  <Foto
+                    src={thumb}
+                    alt={c.data.portadaAlt || c.data.titulo}
+                    widths={[160, 320]}
+                    sizes="90px"
+                    loading={idx < 4 ? 'eager' : 'lazy'}
+                    decoding="async"
+                  />
+                ) : (
+                  <span class="wc-cap-thumb-fallback" aria-hidden="true">{w.emoji || '💬'}</span>
+                )}
+              </div>
+              <div class="wc-cap-body">
+                <span class="wc-cap-meta">{metaCap}</span>
+                <strong class="wc-cap-title">{c.data.titulo}</strong>
+                {c.data.descripcion && <p class="wc-cap-desc">{c.data.descripcion}</p>}
+              </div>
+              <span class="wc-cap-cta" aria-hidden="true">{t.leer}</span>
+            </a>
+          );
+        })}
+      </div>
+    </section>
+  </div>
+</Base>

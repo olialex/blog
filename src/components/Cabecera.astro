@@ -1,0 +1,15 @@
+---
+// Cabecera de página reutilizable: etiqueta manuscrita + título + descripción
+import Icono from './Icono.astro';
+import { sitio } from '../../sitio.js';
+const { etiqueta, titulo, descripcion, color = 'amarillo', emoji, icono } = Astro.props;
+const mostrarIconos = Boolean(sitio.tema?.estilo?.mostrarIconosTitulo);
+---
+
+<header class="cabecera">
+  {etiqueta && <div class="handwritten-label">{etiqueta}</div>}
+  <h1 class="cabecera-titulo" style={`--acento:var(--c-${color})`}>
+    {mostrarIconos && icono && <Icono nombre={icono} tamano={34} clase="cabecera-icono" />}{mostrarIconos && emoji && <span>{emoji} </span>}<span class="resaltado">{titulo}</span>
+  </h1>
+  {descripcion && <p class="cabecera-desc">{descripcion}</p>}
+</header>

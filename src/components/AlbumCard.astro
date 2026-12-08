@@ -1,0 +1,60 @@
+---
+import { portadaAlbum, albumUrl, totalFotos, fotoUrl } from '../lib/galeria-datos.js';
+import { previsualizacionAlbum } from '../lib/galeria-historias.js';
+import { sinMd } from '../lib/md.js';
+import Icono from './Icono.astro';
+import { sitio } from '../../sitio.js';
+
+// Tarjeta de álbum estilo Google Fotos con vista previa sutil al pasar el cursor
+const { album, color = 'azul' } = Astro.props;
+const { principal, secundaria } = previsualizacionAlbum(album, fotoUrl, portadaAlbum);
+const n = totalFotos(album);
+const sub = album.hijos.length;
+const tieneFichas = album.fotos.some((f) => !f.soloFicha && (f.descripcion || f.extras?.length || f.historiaTitulo));
+const metaPartes = [
+  `${n} ${n === 1 ? 'foto' : 'fotos'}`,
+  sub > 0 ? `${sub} ${sub === 1 ? 'subálbum' : 'subálbumes'}` : '',
+  tieneFichas ? 'Con fichas' : '',
+].filter(Boolean);
+const textoBuscar = [album.titulo, album.subtitulo, ...(album.etiquetas ?? [])].filter(Boolean).join(' ').toLowerCase();
+---
+
+<article
+  class="card-portada album-card"
+  style={`--acento:var(--c-${color})`}
+  data-album-card
+  data-buscar={textoBuscar}
+  data-tags={(album.etiquetas ?? []).map((t) => t.toLowerCase()).join(',')}
+>
+  <a class="card-portada-link" href={albumUrl(album)}>
+    {principal ? (
+      <>
+        <img class="card-portada-img" src={principal} alt={album.titulo} loading="lazy" decoding="async" />
+        {secundaria && (
+          <img
+            class="card-portada-img card-portada-alt"
+            src={secundaria}
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            decoding="async"
+          />
+        )}
+      </>
+    ) : (
+      <span class="card-portada-fondo" aria-hidden="true">
+        {sitio.galeria.icono && <Icono nombre={sitio.galeria.icono} tamano={56} />}
+      </span>
+    )}
+    <span class="card-portada-velo"></span>
+    <span class="card-portada-info">
+      <span class="card-portada-meta">{metaPartes.join(' · ')}</span>
+      <strong class="card-portada-titulo">{album.titulo}</strong>
+      {(album.resumen || album.descripcion) && (
+        <span class="card-portada-desc">
+          {album.resumen || sinMd(album.descripcion).slice(0, 110)}
+        </span>
+      )}
+    </span>
+  </a>
+</article>

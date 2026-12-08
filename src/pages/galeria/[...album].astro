@@ -1,0 +1,200 @@
+---
+import Base from '../../layouts/Base.astro';
+import Cabecera from '../../components/Cabecera.astro';
+import AlbumCard from '../../components/AlbumCard.astro';
+import VisorGaleria from '../../components/VisorGaleria.astro';
+import FiltroDrawer from '../../components/FiltroDrawer.astro';
+import Icono from '../../components/Icono.astro';
+import '../../styles/galeria.css';
+import { sitio } from '../../../sitio.js';
+import { ruta } from '../../lib/utils.js';
+import { md, sinMd } from '../../lib/md.js';
+import {
+  albumesPublicos,
+  todosAlbumes,
+  buscarAlbum,
+  fotoUrl,
+  albumUrl,
+  miga,
+  portadaAlbum,
+} from '../../lib/galeria-datos.js';
+import {
+  construirItemVisor,
+  extraerEtiquetasAlbum,
+  agruparFotosAlbum,
+} from '../../lib/galeria-historias.js';
+
+export function getStaticPaths() {
+  return todosAlbumes().map((a) => ({ params: { album: a.ruta }, props: { ruta: a.ruta } }));
+}
+
+const { ruta: r } = Astro.props;
+const a = buscarAlbum(r);
+const camino = miga(a);
+const publicos = albumesPublicos();
+const colores = ['rosa', 'azul', 'verde', 'naranja', 'morado', 'amarillo'];
+const alto = Number(sitio.galeria.miniaturaAlto) || 440;
+
+const fotosVisibles = a.fotos.filter((f) => !f.soloFicha);
+const datos = fotosVisibles.map((f) => construirItemVisor(f, a, { fotoUrl, md, sinMd, ruta }));
+const grupos = agruparFotosAlbum(fotosVisibles, 16);
+const etiquetasFotos = extraerEtiquetasAlbum(fotosVisibles);
+const totalConFicha = datos.filter((d) => d.tieneHistoria).length;
+const mostrarFiltros = etiquetasFotos.length >= 2 || (totalConFicha > 0 && totalConFicha < datos.length);
+const jsonLdAlbum = !a.noListado
+  ? {
+      '@context': 'https://schema.org',
+      '@type': 'ImageGallery',
+      name: a.titulo,
+      description: a.resumen || sinMd(a.descripcion) || sitio.galeria.descripcion,
+      url: new URL(albumUrl(a), Astro.site).href,
+      inLanguage: sitio.idioma,
+    }
+  : null;
+---
+
+<Base
+  titulo={a.titulo}
+  descripcion={a.resumen || sinMd(a.descripcion) || sitio.galeria.descripcion}
+  imagen={portadaAlbum(a) || undefined}
+  imagenAlt={a.titulo}
+  noindex={a.noListado}
+  jsonLd={jsonLdAlbum}
+>
+  <div class="contenedor gal-cont">
+    <div class="gal-topbar">
+      <nav class="migas" aria-label="Migas de pan">
+        <a href={ruta('/galeria/')}>{sitio.galeria.titulo}</a>
+        {camino.slice(0, -1).map((x) => (
+          <Fragment>
+            {' / '}
+            <a href={ruta(`/galeria/${x.ruta}/`)}>{x.titulo}</a>
+          </Fragment>
+        ))}
+      </nav>
+
+      {publicos.length > 1 && (
+        <nav class="gal-strip" aria-label="Cambiar de álbum">
+          {publicos.map((alb) => (
+            <a class:list={['gal-strip-link', { activo: a.ruta === alb.ruta }]} href={albumUrl(alb)}>
+              {alb.titulo}
+            </a>
+          ))}
+        </nav>
+      )}
+    </div>
+
+    <div class="gal-album-head">
+      <Cabecera
+        etiqueta={a.subtitulo || a.fecha}
+        titulo={a.titulo}
+        color="azul"
+        icono={sitio.galeria.icono}
+      />
+
+      {a.descripcion && <div class="album-desc" set:html={md(a.descripcion)} />}
+
+      <div class="gal-album-toolbar">
+        <p class="album-meta-linea">
+          <span>{fotosVisibles.length} {fotosVisibles.length === 1 ? 'obra' : 'obras'}</span>
+          {totalConFicha > 0 && <span>· {totalConFicha} {totalConFicha === 1 ? 'con ficha' : 'con fichas'}</span>}
+          {a.etiquetas.length > 0 && <span>· {a.etiquetas.join(' · ')}</span>}
+        </p>
+
+        {mostrarFiltros && (
+          <FiltroDrawer
+            id="gal-album-drawer"
+            titulo="Filtrar obras"
+            incluirFicha={totalConFicha > 0 && totalConFicha < datos.length}
+            etiquetas={etiquetasFotos}
+            totalTexto={`${fotosVisibles.length} ${fotosVisibles.length === 1 ? 'obra' : 'obras'}`}
+          />
+        )}
+      </div>
+    </div>
+
+    {a.hijos.length > 0 && (
+      <section>
+        <h2 class="album-sub-titulo">Subálbumes</h2>
+        <div class="album-grid">
+          {a.hijos
+            .filter((h) => !h.noListado || a.noListado)
+            .map((h, i) => <AlbumCard album={h} color={colores[i % colores.length]} />)}
+        </div>
+      </section>
+    )}
+
+    {fotosVisibles.length > 0 && (
+      <div class="gal-grupos">
+        {grupos.map((grupo) => (
+          <section class="gal-grupo" data-gal-grupo>
+            {grupo.titulo && <h2 class="gal-grupo-titulo">{grupo.titulo}</h2>}
+            <div class="filas" style={`--alto:${Math.round(alto / 2.2)}px`}>
+              {grupo.items.map(({ foto: f, indice }) => {
+                const item = datos[indice];
+                return (
+                  <a
+                    class="foto"
+                    href={`#${f.id}`}
+                    data-i={indice}
+                    data-tags={(f.etiquetas ?? []).map((t) => t.toLowerCase()).join(',')}
+                    data-ficha={item?.tieneHistoria ? '1' : '0'}
+                    style={`--ar:${f.w / f.h};--c:${f.c}`}
+                    aria-label={f.titulo || 'Foto'}
+                  >
+                    <i></i>
+                    <img
+                      src={fotoUrl(a, f.id, 'm')}
+                      width={Math.round((f.w / f.h) * alto)}
+                      height={alto}
+                      alt={f.titulo}
+                      loading={indice < 8 ? 'eager' : 'lazy'}
+                      decoding="async"
+                    />
+                    {item?.tieneHistoria && (
+                      <span class="foto-ficha-dot" title="Incluye historia y ficha" aria-hidden="true">
+                        <Icono nombre="libro" tamano={12} />
+                      </span>
+                    )}
+                    {f.titulo && <span class="foto-hover-cap" aria-hidden="true">{f.titulo}</span>}
+                  </a>
+                );
+              })}
+              <span class="filas-final"></span>
+            </div>
+          </section>
+        ))}
+      </div>
+    )}
+
+    {fotosVisibles.length === 0 && a.hijos.length === 0 && (
+      <p class="vacio">Este álbum está vacío.</p>
+    )}
+  </div>
+
+  <VisorGaleria datos={datos} textos={sitio.galeria} />
+
+  {mostrarFiltros && (
+    <script>
+      const fotosDom = [...document.querySelectorAll('.foto[data-i]')];
+      const gruposDom = [...document.querySelectorAll('[data-gal-grupo]')];
+      const countEl = document.querySelector('#gal-album-drawer [data-drawer-count]');
+
+      document.addEventListener('gal:filtro', (e) => {
+        const filtro = e.detail?.valor || '';
+        let visibles = 0;
+        for (const f of fotosDom) {
+          let mostrar = true;
+          if (filtro === '__ficha__') mostrar = f.dataset.ficha === '1';
+          else if (filtro) mostrar = (f.dataset.tags || '').split(',').includes(filtro);
+          f.hidden = !mostrar;
+          if (mostrar) visibles++;
+        }
+        for (const g of gruposDom) {
+          g.hidden = g.querySelectorAll('.foto:not([hidden])').length === 0;
+        }
+        if (countEl) countEl.textContent = `${visibles} ${visibles === 1 ? 'obra' : 'obras'}`;
+      });
+    </script>
+  )}
+</Base>
