@@ -23,6 +23,7 @@ import {
   extraerEtiquetasAlbum,
   agruparFotosAlbum,
 } from '../../lib/galeria-historias.js';
+import { alturaBasePorCantidad } from '../../lib/galeria-layout.js';
 
 export function getStaticPaths() {
   return todosAlbumes().map((a) => ({ params: { album: a.ruta }, props: { ruta: a.ruta } }));
@@ -126,10 +127,17 @@ const jsonLdAlbum = !a.noListado
 
     {fotosVisibles.length > 0 && (
       <div class="gal-grupos">
-        {grupos.map((grupo) => (
+        {grupos.map((grupo) => {
+          const baseGrupo = alturaBasePorCantidad(grupo.items.length, alto);
+          return (
           <section class="gal-grupo" data-gal-grupo>
             {grupo.titulo && <h2 class="gal-grupo-titulo">{grupo.titulo}</h2>}
-            <div class="filas" style={`--alto:${Math.round(alto / 2.2)}px`}>
+            <div
+              class="filas"
+              data-filas-dinamicas
+              data-alto-config={alto}
+              style={`--alto-base:${baseGrupo.target}px`}
+            >
               {grupo.items.map(({ foto: f, indice }) => {
                 const item = datos[indice];
                 return (
@@ -163,7 +171,8 @@ const jsonLdAlbum = !a.noListado
               <span class="filas-final"></span>
             </div>
           </section>
-        ))}
+          );
+        })}
       </div>
     )}
 
@@ -173,6 +182,11 @@ const jsonLdAlbum = !a.noListado
   </div>
 
   <VisorGaleria datos={datos} textos={sitio.galeria} />
+
+  <script>
+    import { iniciarFilasDinamicas } from '../../lib/galeria-filas-dom.js';
+    iniciarFilasDinamicas();
+  </script>
 
   {mostrarFiltros && (
     <script>
@@ -194,6 +208,7 @@ const jsonLdAlbum = !a.noListado
           g.hidden = g.querySelectorAll('.foto:not([hidden])').length === 0;
         }
         if (countEl) countEl.textContent = `${visibles} ${visibles === 1 ? 'obra' : 'obras'}`;
+        document.dispatchEvent(new CustomEvent('gal:filas-recalcular'));
       });
     </script>
   )}

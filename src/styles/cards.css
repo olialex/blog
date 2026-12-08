@@ -202,7 +202,7 @@ a.tag:hover { background: color-mix(in srgb, var(--acento, var(--c-amarillo)) 34
   background: linear-gradient(to top, rgba(0,0,0,.88) 0%, rgba(0,0,0,.45) 40%, rgba(0,0,0,0) 68%);
 }
 .card-portada-top { position: absolute; top: 10px; left: 10px; right: 10px; z-index: 2; display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 5px; }
-.card-portada-top .tag { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(0,0,0,.38); color: #fff; border-color: rgba(255,255,255,.2); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.card-portada-top .tag { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(12,13,18,.78); color: #fff; border-color: rgba(255,255,255,.22); }
 .card-portada-info { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 4px; padding: 14px; }
 .card-portada-titulo { font-size: 1.05rem; font-weight: 800; line-height: 1.2; }
 .card-portada-meta { font-size: .66rem; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; opacity: .8; }

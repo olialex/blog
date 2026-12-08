@@ -47,7 +47,6 @@ const seriesDesktop = await Promise.all(
       ultimoTexto: etiquetaUltimoCapitulo(ultimo, t),
       serieHref: ruta(`/webcomics/${s.slug}/`),
       primerHref: urlPost(primero),
-      bgSrc: s.portada ? await urlImagen(s.portada, 1200) : '',
       coverSrc: s.portada ? await urlImagen(s.portada, 640) : '',
       portadaRaw: s.portada,
       capitulos: s.capitulos,
@@ -108,11 +107,7 @@ const jsonLdWebcomics = {
       <>
         <section class="wc-launcher" aria-label={principal.nombre} data-wc-launcher>
           <div class="wc-launcher-bg" aria-hidden="true">
-            {principal.bgSrc ? (
-              <img class="wc-launcher-bg-img" src={principal.bgSrc} alt="" data-wc-bg />
-            ) : (
-              <div class="wc-launcher-bg-fallback" data-wc-bg-fallback></div>
-            )}
+            <div class="wc-launcher-bg-fallback" data-wc-bg-fallback></div>
           </div>
           <div class="wc-launcher-scrim" aria-hidden="true"></div>
 
@@ -190,7 +185,6 @@ const jsonLdWebcomics = {
                   data-ultimo={s.ultimoTexto}
                   data-serie-href={s.serieHref}
                   data-primer-href={s.primerHref}
-                  data-bg-src={s.bgSrc}
                   data-cover-src={s.coverSrc}
                 >
                   <div class="wc-lib-thumb">
@@ -269,7 +263,6 @@ const jsonLdWebcomics = {
   if (root) {
     const picks = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-wc-pick]'));
     if (picks.length > 1) {
-      const bgImg = root.querySelector<HTMLImageElement>('[data-wc-bg]');
       const coverImg = root.querySelector<HTMLImageElement>('[data-wc-cover-img]');
       const coverLink = root.querySelector<HTMLAnchorElement>('[data-wc-cover-link]');
       const metaEl = root.querySelector<HTMLElement>('[data-wc-meta]');
@@ -285,7 +278,6 @@ const jsonLdWebcomics = {
         btn.addEventListener('click', () => {
           picks.forEach((p) => p.classList.toggle('activa', p === btn));
           const d = btn.dataset;
-          if (bgImg && d.bgSrc) bgImg.src = d.bgSrc;
           if (coverImg && d.coverSrc) {
             coverImg.removeAttribute('srcset');
             coverImg.src = d.coverSrc;

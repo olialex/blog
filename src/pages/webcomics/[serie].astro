@@ -6,7 +6,6 @@ import Foto from '../../components/Foto.astro';
 import Icono from '../../components/Icono.astro';
 import { sitio } from '../../../sitio.js';
 import { getPosts, seriesDe, urlPost, portadaDe, formatoFecha, ruta } from '../../lib/utils.js';
-import { urlImagen } from '../../lib/imagenes.js';
 import {
   etiquetaConteoCapitulos,
   etiquetaModoLectura,
@@ -32,7 +31,6 @@ const textoUltimo = etiquetaUltimoCapitulo(ultimo, t);
 const fechaUltimo = formatoFecha(ultimo.data.fecha);
 const metaSerie = resumenSerie(datos, fechaUltimo, t);
 const formatoSerie = etiquetaModoLectura(primero.data.comic);
-const fondoUrl = datos.portada ? await urlImagen(datos.portada, 1200) : null;
 
 const items = datos.capitulos.map((c, i) => {
   const numCap = c.data.comic.capitulo ? `${t.capitulo} ${c.data.comic.capitulo}` : '';
@@ -86,11 +84,7 @@ const jsonLdSerie = {
 
     <section class="wc-launcher" aria-label={datos.nombre}>
       <div class="wc-launcher-bg" aria-hidden="true">
-        {fondoUrl ? (
-          <img class="wc-launcher-bg-img" src={fondoUrl} alt="" />
-        ) : (
-          <div class="wc-launcher-bg-fallback"></div>
-        )}
+        <div class="wc-launcher-bg-fallback"></div>
       </div>
       <div class="wc-launcher-scrim" aria-hidden="true"></div>
 

@@ -9,6 +9,7 @@ import { sitio } from '../../sitio.js';
 import { ruta } from '../lib/utils.js';
 import { normalizarGarabatos } from '../lib/garabatos.js';
 import { resolverMediaGarabato } from '../lib/garabatos-media.js';
+import { alturaBasePorCantidad } from '../lib/galeria-layout.js';
 
 const g = sitio.garabatos ?? {
   etiqueta: 'Cuaderno de práctica',
@@ -27,6 +28,7 @@ const items = await Promise.all(
   })),
 );
 const alto = Number(sitio.galeria?.miniaturaAlto) || 440;
+const baseGarabatos = alturaBasePorCantidad(items.length, alto);
 const tieneAutoAr = items.some((it) => it.media.autoAr);
 const imagenesGarabatos = items.map((it) => it.imagen).filter(Boolean);
 const primerGarabato = items.find((it) => Boolean(it.imagen));
@@ -68,7 +70,12 @@ const jsonLdGarabatos = {
 
     {
       items.length > 0 ? (
-        <div class="filas gp-filas" style={`--gp-alto:${Math.round(alto / 2.2)}px`}>
+        <div
+          class="filas gp-filas"
+          data-filas-dinamicas
+          data-alto-config={alto}
+          style={`--gp-alto:${baseGarabatos.target}px`}
+        >
           {items.map((item, i) => {
             const href = item.url ? ruta(item.url) : null;
             const etiquetaAlt = item.titulo || 'Garabato';
@@ -149,6 +156,11 @@ const jsonLdGarabatos = {
     }
   </div>
 
+  <script>
+    import { iniciarFilasDinamicas } from '../lib/galeria-filas-dom.js';
+    iniciarFilasDinamicas();
+  </script>
+
   {
     tieneAutoAr && (
       <script>
@@ -156,7 +168,10 @@ const jsonLdGarabatos = {
           const ajustar = () => {
             if (!img.naturalWidth || !img.naturalHeight) return;
             const card = img.closest('.gp-foto-card');
-            if (card) card.style.setProperty('--ar', (img.naturalWidth / img.naturalHeight).toFixed(4));
+            if (card) {
+              card.style.setProperty('--ar', (img.naturalWidth / img.naturalHeight).toFixed(4));
+              document.dispatchEvent(new CustomEvent('gal:filas-recalcular'));
+            }
           };
           if (img.complete) ajustar();
           else img.addEventListener('load', ajustar, { once: true });

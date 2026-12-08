@@ -47,7 +47,7 @@
   background: var(--bg); color: var(--ink); border: 1px solid var(--borde);
   border-radius: var(--r-lg); box-shadow: 0 24px 60px -16px rgba(0,0,0,.45);
 }
-.explorador-dialogo::backdrop { background: rgba(0, 0, 0, .55); backdrop-filter: blur(2px); }
+.explorador-dialogo::backdrop { background: rgba(0, 0, 0, .64); }
 .explorador-dialogo-cuerpo { display: flex; flex-direction: column; gap: 12px; padding: 18px; }
 .explorador-dialogo-cabecera { display: flex; align-items: center; justify-content: space-between; }
 .explorador-dialogo-titulo { font-family: var(--font-hand); font-size: 1.7rem; line-height: 1; }
