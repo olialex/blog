@@ -1,0 +1,53 @@
+---
+import Base from '../../layouts/Base.astro';
+import Cabecera from '../../components/Cabecera.astro';
+import PostCard from '../../components/PostCard.astro';
+import Sidebar from '../../components/Sidebar.astro';
+import { sitio } from '../../../sitio.js';
+import { getArticulos, contarEtiquetas, portadaDe, ruta, slugify } from '../../lib/utils.js';
+
+export async function getStaticPaths() {
+  const posts = await getArticulos();
+  return contarEtiquetas(posts).map((e) => ({
+    params: { etiqueta: e.slug },
+    props: {
+      slug: e.slug,
+      nombre: e.nombre,
+      posts: posts.filter((p) => p.data.etiquetas.some((x) => slugify(x) === e.slug)),
+    },
+  }));
+}
+
+const { slug, nombre, posts } = Astro.props;
+const imagenesEtiqueta = posts.map((p) => portadaDe(p)).filter(Boolean);
+const primerConFoto = posts.find((p) => Boolean(portadaDe(p)));
+const descEtiqueta = `${sitio.textos.articulosCon} #${nombre} (${posts.length} ${posts.length === 1 ? 'publicación' : 'publicaciones'}).`;
+const jsonLdEtiqueta = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: `#${nombre}`,
+  description: descEtiqueta,
+  url: new URL(ruta(`/etiquetas/${slug}/`), Astro.site).href,
+  inLanguage: sitio.idioma,
+};
+---
+
+<Base
+  titulo={`#${nombre}`}
+  descripcion={descEtiqueta}
+  imagenesCandidatas={imagenesEtiqueta}
+  imagenAlt={primerConFoto?.data.portadaAlt || primerConFoto?.data.titulo || `#${nombre}`}
+  jsonLd={jsonLdEtiqueta}
+>
+  <div class="contenedor">
+    <Cabecera etiqueta={sitio.textos.articulosCon} titulo={`#${nombre}`} color="morado" />
+    <div class="layout">
+      <section>
+        <div class="posts-grid posts-grid-lista">
+          {posts.map((p) => <PostCard post={p} />)}
+        </div>
+      </section>
+      <Sidebar />
+    </div>
+  </div>
+</Base>

@@ -1,0 +1,870 @@
+---
+import Base from '../../layouts/Base.astro';
+import Foto from '../../components/Foto.astro';
+import Icono from '../../components/Icono.astro';
+import '../../styles/videos.css';
+import { sitio } from '../../../sitio.js';
+import { construirJsonLdColeccion } from '../../lib/seo.js';
+import { formatoFecha, ruta } from '../../lib/utils.js';
+import {
+  extraerCanalId,
+  extraerCategoriasVideos,
+  obtenerVideosCanalCompleto,
+  resolverCanalIdDesdeUrl,
+} from '../../lib/youtube.js';
+
+const yt = sitio.youtube || {};
+const canalUrl = yt.canalUrl || 'https://youtube.com/';
+const canalIdDirecto = extraerCanalId(yt.canalId || canalUrl);
+const canalId = canalIdDirecto || (await resolverCanalIdDesdeUrl(canalUrl));
+const canalUrlFinal = yt.canalUrl || (canalId ? `https://www.youtube.com/channel/${canalId}` : 'https://youtube.com/');
+
+// Sincronización ampliada sin API key: RSS + página pública /videos + playlist de subidas (UU...) + playlists + manuales
+const { videos, playlists } = await obtenerVideosCanalCompleto({
+  canalId,
+  canalUrl: canalUrlFinal,
+  playlistsConfig: yt.playlists || [],
+  manuales: yt.videos || [],
+  canalTitulo: yt.titulo || sitio.nombre,
+});
+
+const POR_TANDA = 18;
+const categorias = extraerCategoriasVideos(videos);
+const destacado = videos.find((v) => v.destacado) || null;
+const listaCuadricula = videos;
+const modoFuente = canalId
+  ? videos.some((v) => v.origen === 'manual' || v.origen === 'combinado')
+    ? 'Canal conectado + curados'
+    : 'Canal sincronizado'
+  : videos.length > 0
+    ? 'Selección manual'
+    : 'Listo para conectar';
+
+const jsonLd = construirJsonLdColeccion({
+  tipo: 'CollectionPage',
+  nombre: `${yt.titulo || 'Videos'} · ${sitio.nombre}`,
+  descripcion: yt.descripcion || sitio.descripcion,
+  urlCanonica: new URL(ruta('/videos/'), Astro.site).href,
+  idioma: sitio.idioma,
+  imagenUrl: yt.banner || sitio.autor?.avatar || '',
+});
+
+const formatearFechaVideo = (f) => {
+  if (!f) return '';
+  const d = new Date(`${f}T12:00:00`);
+  return Number.isNaN(d.getTime()) ? f : formatoFecha(d);
+};
+
+const textoVistas = (n) => (typeof n === 'number' ? `${n.toLocaleString('es')} vistas` : '');
+---
+
+<Base
+  titulo={yt.titulo || 'Videos'}
+  descripcion={yt.descripcion || sitio.descripcion}
+  imagen={yt.banner || videos[0]?.miniatura || sitio.autor?.avatar}
+  imagenAlt={`${yt.titulo || 'Videos'} · ${sitio.nombre}`}
+  jsonLd={jsonLd}
+>
+  <section class="yt-canal" aria-labelledby="yt-canal-titulo">
+    <!-- ============ CABECERA ESTILO CANAL DE YOUTUBE ============ -->
+    <header class="yt-cabecera">
+      <div class="yt-banner">
+        {yt.banner && (
+          <Foto
+            class="yt-banner-img"
+            src={yt.banner}
+            alt={`Banner del canal ${yt.titulo || sitio.nombre}`}
+            widths={[800, 1280]}
+            sizes="(max-width: 1120px) 100vw, 1120px"
+            fetchpriority="high"
+            decoding="async"
+          />
+        )}
+      </div>
+
+      <div class="yt-perfil">
+        <div class="yt-perfil-izq">
+          {sitio.autor?.avatar && (
+            <Foto
+              class="yt-avatar"
+              src={sitio.autor.avatar}
+              alt={sitio.autor.nombre}
+              widths={[96, 176]}
+              sizes="88px"
+            />
+          )}
+          <div class="yt-identidad">
+            <span class="yt-kicker">
+              <Icono nombre={yt.icono || 'youtube'} tamano={15} />
+              <span>{yt.etiqueta || 'Canal del cuaderno'}</span>
+            </span>
+            <h1 class="yt-nombre" id="yt-canal-titulo">{yt.titulo || 'Videos'}</h1>
+            <p class="yt-meta-linea">
+              {yt.handle && <span class="yt-handle">{yt.handle}</span>}
+              <span>{videos.length} {videos.length === 1 ? 'video' : 'videos'}</span>
+              {playlists.length > 0 && (
+                <span>{playlists.length} {playlists.length === 1 ? 'playlist' : 'playlists'}</span>
+              )}
+              <span>{modoFuente}</span>
+            </p>
+            {yt.descripcion && <p class="yt-bio">{yt.descripcion}</p>}
+          </div>
+        </div>
+
+        <div class="yt-perfil-acciones">
+          <a
+            class="yt-btn-suscribir"
+            href={canalUrlFinal}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Icono nombre="youtube" tamano={16} />
+            <span>Suscribirse en YouTube ↗</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- ============ REPRODUCTOR INTEGRADO EN EL BLOG ============ -->
+    <section
+      class="yt-reproductor"
+      id="yt-reproductor"
+      data-yt-reproductor
+      aria-label="Reproductor de video"
+      hidden
+    >
+      <div class="yt-player-marco">
+        <iframe
+          data-yt-iframe
+          title="Reproductor de YouTube"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allowfullscreen
+        ></iframe>
+      </div>
+      <div class="yt-player-info">
+        <div class="yt-player-queue" data-yt-queue hidden>
+          <button type="button" class="yt-btn yt-btn-mini" data-yt-prev aria-label="Video anterior de la playlist">
+            ← Anterior
+          </button>
+          <span class="yt-queue-info" data-yt-queue-info></span>
+          <button type="button" class="yt-btn yt-btn-mini" data-yt-next aria-label="Siguiente video de la playlist">
+            Siguiente →
+          </button>
+        </div>
+        <div class="yt-player-top">
+          <div class="yt-player-titulos">
+            <h2 class="yt-player-titulo" data-yt-player-titulo></h2>
+            <p class="yt-player-meta" data-yt-player-meta></p>
+          </div>
+          <div class="yt-player-acciones">
+            <button type="button" class="yt-btn" data-yt-copiar>
+              <Icono nombre="enlace" tamano={14} />
+              <span data-yt-copiar-txt>Copiar enlace</span>
+            </button>
+            <a
+              class="yt-btn"
+              data-yt-externo
+              href={canalUrlFinal}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>Ver en YouTube ↗</span>
+            </a>
+            <button type="button" class="yt-btn yt-btn-primario" data-yt-cerrar aria-label="Cerrar reproductor">
+              <Icono nombre="cerrar" tamano={14} />
+              <span>Cerrar</span>
+            </button>
+          </div>
+        </div>
+        <div class="yt-player-desc" data-yt-player-desc hidden></div>
+      </div>
+    </section>
+
+    <!-- ============ VIDEO DESTACADO DEL CANAL ============ -->
+    {destacado && (
+      <article class="yt-destacado" data-yt-destacado={destacado.id}>
+        <button
+          type="button"
+          class="yt-destacado-media"
+          data-yt-play={destacado.id}
+          aria-label={`Reproducir video destacado: ${destacado.titulo}`}
+        >
+          <img
+            src={destacado.miniatura}
+            alt={destacado.titulo}
+            loading="eager"
+            decoding="async"
+            referrerpolicy="no-referrer"
+          />
+          <span class="yt-play-badge" aria-hidden="true"><span class="yt-play-tri"></span></span>
+          {destacado.duracion && <span class="yt-duracion">{destacado.duracion}</span>}
+        </button>
+        <div class="yt-destacado-body">
+          <span class="yt-destacado-etiqueta">Video destacado</span>
+          <h2 class="yt-destacado-titulo">{destacado.titulo}</h2>
+          <p class="yt-player-meta">
+            {destacado.categoria && <span>{destacado.categoria}</span>}
+            {destacado.categoria && destacado.fecha && <span aria-hidden="true">·</span>}
+            {destacado.fecha && <span>{formatearFechaVideo(destacado.fecha)}</span>}
+            {destacado.vistas !== null && <span aria-hidden="true">·</span>}
+            {destacado.vistas !== null && <span>{textoVistas(destacado.vistas)}</span>}
+          </p>
+          {destacado.descripcion && <p class="yt-destacado-desc">{destacado.descripcion}</p>}
+          <div class="yt-destacado-foot">
+            <button type="button" class="yt-btn yt-btn-primario" data-yt-play={destacado.id}>
+              <span>Reproducir aquí</span>
+            </button>
+            <a class="yt-btn" href={destacado.url} target="_blank" rel="noopener noreferrer">
+              <span>Abrir en YouTube ↗</span>
+            </a>
+          </div>
+        </div>
+      </article>
+    )}
+
+    <!-- ============ PESTAÑAS DEL CANAL Y BUSCADOR ============ -->
+    <div class="yt-toolbar">
+      <div class="yt-tabs" role="tablist" aria-label="Vistas y categorías del canal">
+        <button
+          type="button"
+          class="yt-tab activa"
+          role="tab"
+          aria-selected="true"
+          data-yt-tab="videos"
+          data-yt-cat=""
+        >
+          Videos ({videos.length})
+        </button>
+        {playlists.length > 0 && (
+          <button
+            type="button"
+            class="yt-tab"
+            role="tab"
+            aria-selected="false"
+            data-yt-tab="playlists"
+          >
+            Playlists ({playlists.length})
+          </button>
+        )}
+        {categorias.map((c) => (
+          <button
+            type="button"
+            class="yt-tab"
+            role="tab"
+            aria-selected="false"
+            data-yt-tab="videos"
+            data-yt-cat={c.nombre.toLowerCase()}
+          >
+            {c.nombre} ({c.total})
+          </button>
+        ))}
+      </div>
+
+      {videos.length > 0 && (
+        <div class="yt-controles" data-yt-controles>
+          <div class="yt-buscar-wrap">
+            <span class="yt-buscar-ico" aria-hidden="true">
+              <Icono nombre="buscar" tamano={14} />
+            </span>
+            <input
+              type="text"
+              class="yt-buscar"
+              data-yt-buscar
+              placeholder="Buscar video…"
+              aria-label="Buscar video en el canal"
+              autocomplete="off"
+            />
+            <button
+              type="button"
+              class="yt-buscar-limpiar"
+              data-yt-limpiar
+              aria-label="Limpiar búsqueda"
+              hidden
+            >
+              <Icono nombre="cerrar" tamano={12} />
+            </button>
+          </div>
+
+          <div class="yt-orden" role="group" aria-label="Ordenar videos" data-yt-orden-wrap>
+            <button type="button" class="yt-orden-btn activo" data-yt-orden="recientes">Recientes</button>
+            <button type="button" class="yt-orden-btn" data-yt-orden="antiguos">Antiguos</button>
+          </div>
+        </div>
+      )}
+    </div>
+
+    <!-- ============ CABECERA DE PLAYLIST ACTIVA ============ -->
+    <div class="yt-pl-activo-bar" data-yt-pl-bar hidden>
+      <div class="yt-pl-activo-info">
+        <button type="button" class="yt-btn yt-btn-mini" data-yt-pl-volver>← Ver todos</button>
+        <div class="yt-pl-activo-textos">
+          <div class="yt-pl-activo-meta">
+            <span class="yt-pl-origen" data-yt-pl-origen></span>
+            <span data-yt-pl-count></span>
+          </div>
+          <h2 class="yt-pl-activo-titulo" data-yt-pl-titulo></h2>
+          <p class="yt-pl-activo-desc" data-yt-pl-desc hidden></p>
+        </div>
+      </div>
+      <div class="yt-pl-activo-acciones">
+        <button type="button" class="yt-btn yt-btn-primario" data-yt-pl-reproducir>Reproducir todo</button>
+        <a
+          class="yt-btn"
+          data-yt-pl-externo
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+          hidden
+        >
+          Ver en YouTube ↗
+        </a>
+      </div>
+    </div>
+
+    <!-- ============ REJILLA DE PLAYLISTS ============ -->
+    {playlists.length > 0 && (
+      <div class="yt-playlists-grid" data-yt-playlists hidden>
+        {playlists.map((pl) => (
+          <button
+            type="button"
+            class="yt-pl-card"
+            data-yt-open-pl={pl.slug}
+            aria-label={`Abrir playlist: ${pl.titulo} (${pl.total} ${pl.total === 1 ? 'video' : 'videos'})`}
+          >
+            <div class="yt-pl-stack">
+              <span class="yt-pl-capa yt-pl-capa-2" aria-hidden="true"></span>
+              <span class="yt-pl-capa yt-pl-capa-1" aria-hidden="true"></span>
+              <div class="yt-pl-cover">
+                {pl.portada ? (
+                  <img
+                    src={pl.portada}
+                    alt={pl.titulo}
+                    loading="lazy"
+                    decoding="async"
+                    referrerpolicy="no-referrer"
+                  />
+                ) : (
+                  <div class="yt-pl-placeholder" aria-hidden="true">
+                    <Icono nombre="youtube" tamano={30} />
+                  </div>
+                )}
+                <span class="yt-pl-count">{pl.total} {pl.total === 1 ? 'video' : 'videos'}</span>
+              </div>
+            </div>
+            <div class="yt-pl-body">
+              <span class="yt-pl-origen">{pl.origen === 'youtube' ? 'Playlist de YouTube' : 'Playlist curada'}</span>
+              <h2 class="yt-pl-titulo">{pl.titulo}</h2>
+              {pl.descripcion && <p class="yt-pl-desc">{pl.descripcion}</p>}
+              <span class="yt-pl-cta">Ver playlist →</span>
+            </div>
+          </button>
+        ))}
+      </div>
+    )}
+
+    <!-- ============ REJILLA DE VIDEOS O ESTADO INICIAL ============ -->
+    {listaCuadricula.length > 0 ? (
+      <div data-yt-videos-wrap>
+        <div class="yt-grid" data-yt-grid>
+          {listaCuadricula.map((v, idx) => (
+            <article
+              class="yt-card"
+              data-yt-card
+              data-id={v.id}
+              data-cat={(v.categoria || '').toLowerCase()}
+              data-titulo={(v.titulo || '').toLowerCase()}
+              data-desc={(v.descripcion || '').toLowerCase()}
+              data-idx={idx}
+              hidden={idx >= POR_TANDA}
+            >
+              <button
+                type="button"
+                class="yt-card-trigger"
+                data-yt-play={v.id}
+                aria-label={`Reproducir: ${v.titulo}`}
+              >
+                <div class="yt-thumb">
+                  <img
+                    src={v.miniatura}
+                    alt={v.titulo}
+                    loading={idx < 6 ? 'eager' : 'lazy'}
+                    decoding="async"
+                    referrerpolicy="no-referrer"
+                  />
+                  <span class="yt-play-badge" aria-hidden="true">
+                    <span class="yt-play-tri"></span>
+                  </span>
+                  {v.duracion && <span class="yt-duracion">{v.duracion}</span>}
+                </div>
+
+                <div class="yt-card-cuerpo">
+                  {sitio.autor?.avatar && (
+                    <img
+                      class="yt-card-avatar"
+                      src={ruta(sitio.autor.avatar)}
+                      alt=""
+                      width="34"
+                      height="34"
+                      loading="lazy"
+                    />
+                  )}
+                  <div class="yt-card-textos">
+                    <h2 class="yt-card-titulo">{v.titulo}</h2>
+                    <p class="yt-card-meta">
+                      {v.categoria && <span>{v.categoria}</span>}
+                      {v.categoria && (v.fecha || v.vistas !== null) && <span aria-hidden="true">·</span>}
+                      {v.fecha && <span>{formatearFechaVideo(v.fecha)}</span>}
+                      {v.fecha && v.vistas !== null && <span aria-hidden="true">·</span>}
+                      {v.vistas !== null && <span>{textoVistas(v.vistas)}</span>}
+                    </p>
+                  </div>
+                </div>
+              </button>
+
+              <div class="yt-card-pie">
+                <span class="yt-card-estado" data-yt-estado-card hidden>Reproduciendo</span>
+                <a
+                  class="yt-card-ext"
+                  href={v.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  YouTube ↗
+                </a>
+              </div>
+            </article>
+          ))}
+        </div>
+
+        <div class="yt-mas-wrap" data-yt-mas-wrap hidden={listaCuadricula.length <= POR_TANDA}>
+          <button type="button" class="yt-btn yt-btn-mas" data-yt-mas>
+            Mostrar más videos
+          </button>
+          <span class="yt-mas-meta" data-yt-mas-meta>
+            Mostrando {Math.min(POR_TANDA, listaCuadricula.length)} de {listaCuadricula.length}
+          </span>
+        </div>
+
+        <p class="yt-sin-resultados" data-yt-vacio hidden>
+          No hay videos que coincidan con ese filtro.
+        </p>
+      </div>
+    ) : (
+      <div class="yt-vacio" data-yt-videos-wrap>
+        <div class="yt-vacio-head">
+          <h2>Tu canal dentro del blog está listo</h2>
+          <p>{yt.vacio || 'Todavía no hay videos publicados. Conecta tu ID de canal (UC...) o añade enlaces desde el panel.'}</p>
+        </div>
+        <div class="yt-vacio-opciones">
+          <div class="yt-vacio-paso">
+            <h3>1. Vinculación automática sin límite de 15</h3>
+            <p>
+              Pega tu ID de canal (<code>UC...</code>) o URL en <strong>Videos (YouTube)</strong> dentro de <code>pnpm panel</code>.
+              Al compilar se combinan RSS, la página pública <code>/videos</code> y la lista de subidas para traer más de 15 videos sin API key.
+            </p>
+          </div>
+          <div class="yt-vacio-paso">
+            <h3>2. Playlists y videos curados</h3>
+            <p>
+              Crea playlists propias o vincula listas de YouTube (<code>?list=PL...</code>) directamente desde el panel,
+              y añade enlaces individuales con categoría, duración y descripción.
+            </p>
+          </div>
+        </div>
+      </div>
+    )}
+  </section>
+
+  <script
+    id="yt-datos"
+    type="application/json"
+    set:html={JSON.stringify({
+      porTanda: POR_TANDA,
+      videos: listaCuadricula.map((v) => ({
+        id: v.id,
+        titulo: v.titulo,
+        url: v.url,
+        embedUrl: `${v.embedUrl}&autoplay=1`,
+        fecha: formatearFechaVideo(v.fecha),
+        duracion: v.duracion,
+        categoria: v.categoria,
+        descripcion: v.descripcion,
+        vistas: textoVistas(v.vistas),
+        playlists: v.playlists || [],
+      })),
+      playlists: playlists.map((pl) => ({
+        slug: pl.slug,
+        titulo: pl.titulo,
+        descripcion: pl.descripcion,
+        origen: pl.origen,
+        urlExterna: pl.urlExterna,
+        videoIds: pl.videoIds,
+        total: pl.total,
+      })),
+    }).replace(/</g, '\\u003c')}
+  />
+</Base>
+
+<script>
+  const datosEl = document.getElementById('yt-datos');
+  const payload = datosEl ? JSON.parse(datosEl.textContent || '{}') : {};
+  const POR_TANDA = Number(payload.porTanda) || 18;
+  const videos: any[] = Array.isArray(payload.videos) ? payload.videos : [];
+  const playlists: any[] = Array.isArray(payload.playlists) ? payload.playlists : [];
+
+  const porId = new Map<string, any>(videos.map((v) => [v.id, v]));
+  const plPorSlug = new Map<string, any>(playlists.map((p) => [p.slug, p]));
+
+  const reproductor = document.querySelector<HTMLElement>('[data-yt-reproductor]');
+  const iframe = document.querySelector<HTMLIFrameElement>('[data-yt-iframe]');
+  const playerTitulo = document.querySelector<HTMLElement>('[data-yt-player-titulo]');
+  const playerMeta = document.querySelector<HTMLElement>('[data-yt-player-meta]');
+  const playerDesc = document.querySelector<HTMLElement>('[data-yt-player-desc]');
+  const queueBar = document.querySelector<HTMLElement>('[data-yt-queue]');
+  const queueInfo = document.querySelector<HTMLElement>('[data-yt-queue-info]');
+  const btnPrev = document.querySelector<HTMLButtonElement>('[data-yt-prev]');
+  const btnNext = document.querySelector<HTMLButtonElement>('[data-yt-next]');
+  const btnExterno = document.querySelector<HTMLAnchorElement>('[data-yt-externo]');
+  const btnCopiar = document.querySelector<HTMLButtonElement>('[data-yt-copiar]');
+  const txtCopiar = document.querySelector<HTMLElement>('[data-yt-copiar-txt]');
+  const btnCerrar = document.querySelector<HTMLButtonElement>('[data-yt-cerrar]');
+
+  const grid = document.querySelector<HTMLElement>('[data-yt-grid]');
+  const videosWrap = document.querySelector<HTMLElement>('[data-yt-videos-wrap]');
+  const playlistsGrid = document.querySelector<HTMLElement>('[data-yt-playlists]');
+  const controles = document.querySelector<HTMLElement>('[data-yt-controles]');
+  const ordenWrap = document.querySelector<HTMLElement>('[data-yt-orden-wrap]');
+  const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-yt-card]'));
+  const cardPorId = new Map<string, HTMLElement>(cards.map((c) => [c.dataset.id || '', c]));
+  const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-yt-tab]'));
+  const buscarInput = document.querySelector<HTMLInputElement>('[data-yt-buscar]');
+  const limpiarBtn = document.querySelector<HTMLButtonElement>('[data-yt-limpiar]');
+  const ordenBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-yt-orden]'));
+  const vacioMsg = document.querySelector<HTMLElement>('[data-yt-vacio]');
+
+  const plBar = document.querySelector<HTMLElement>('[data-yt-pl-bar]');
+  const plOrigen = document.querySelector<HTMLElement>('[data-yt-pl-origen]');
+  const plCount = document.querySelector<HTMLElement>('[data-yt-pl-count]');
+  const plTitulo = document.querySelector<HTMLElement>('[data-yt-pl-titulo]');
+  const plDesc = document.querySelector<HTMLElement>('[data-yt-pl-desc]');
+  const plVolver = document.querySelector<HTMLButtonElement>('[data-yt-pl-volver]');
+  const plReproducir = document.querySelector<HTMLButtonElement>('[data-yt-pl-reproducir]');
+  const plExterno = document.querySelector<HTMLAnchorElement>('[data-yt-pl-externo]');
+
+  const masWrap = document.querySelector<HTMLElement>('[data-yt-mas-wrap]');
+  const btnMas = document.querySelector<HTMLButtonElement>('[data-yt-mas]');
+  const masMeta = document.querySelector<HTMLElement>('[data-yt-mas-meta]');
+
+  let vista = 'videos'; // 'videos' | 'playlists'
+  let catActiva = '';
+  let playlistActivaSlug = '';
+  let consulta = '';
+  let orden = 'recientes';
+  let limite = POR_TANDA;
+  let activoId = '';
+  let copiarTimer: number | undefined;
+
+  function sincronizarUrl() {
+    const url = new URL(window.location.href);
+    if (activoId) url.searchParams.set('v', activoId);
+    else url.searchParams.delete('v');
+    if (playlistActivaSlug) url.searchParams.set('list', playlistActivaSlug);
+    else url.searchParams.delete('list');
+    history.replaceState(null, '', url.pathname + url.search);
+  }
+
+  function actualizarCardsActivas(id: string) {
+    cards.forEach((c) => {
+      const esActivo = Boolean(id) && c.dataset.id === id;
+      c.classList.toggle('reproduciendo', esActivo);
+      const badge = c.querySelector<HTMLElement>('[data-yt-estado-card]');
+      if (badge) badge.hidden = !esActivo;
+    });
+  }
+
+  function actualizarColaPlayer() {
+    const pl = playlistActivaSlug ? plPorSlug.get(playlistActivaSlug) : null;
+    if (!pl || !activoId || !queueBar) {
+      if (queueBar) queueBar.hidden = true;
+      return;
+    }
+    const idx = pl.videoIds.indexOf(activoId);
+    if (idx < 0 || pl.videoIds.length < 2) {
+      queueBar.hidden = true;
+      return;
+    }
+    queueBar.hidden = false;
+    if (queueInfo) queueInfo.textContent = `${pl.titulo} · ${idx + 1} / ${pl.videoIds.length}`;
+    if (btnPrev) btnPrev.disabled = idx <= 0;
+    if (btnNext) btnNext.disabled = idx >= pl.videoIds.length - 1;
+  }
+
+  function abrirVideo(id: string, hacerScroll = true) {
+    const v = porId.get(id);
+    if (!v || !reproductor || !iframe) return;
+    activoId = id;
+    iframe.src = v.embedUrl;
+    iframe.title = v.titulo;
+    if (playerTitulo) playerTitulo.textContent = v.titulo;
+    if (playerMeta) {
+      const partes = [v.categoria, v.fecha, v.duracion, v.vistas].filter(Boolean);
+      playerMeta.textContent = partes.join(' · ');
+    }
+    if (playerDesc) {
+      playerDesc.textContent = v.descripcion || '';
+      playerDesc.hidden = !v.descripcion;
+    }
+    if (btnExterno) btnExterno.href = v.url;
+    reproductor.hidden = false;
+    actualizarCardsActivas(id);
+    actualizarColaPlayer();
+    sincronizarUrl();
+
+    if (hacerScroll) {
+      reproductor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function cerrarReproductor() {
+    if (!reproductor || reproductor.hidden) return;
+    activoId = '';
+    reproductor.hidden = true;
+    if (iframe) iframe.src = '';
+    if (queueBar) queueBar.hidden = true;
+    actualizarCardsActivas('');
+    sincronizarUrl();
+  }
+
+  function actualizarTabsActivas() {
+    tabs.forEach((t) => {
+      const tVista = t.dataset.ytTab || 'videos';
+      const tCat = t.dataset.ytCat || '';
+      const sel =
+        vista === 'playlists'
+          ? tVista === 'playlists'
+          : !playlistActivaSlug && tVista === 'videos' && tCat === catActiva;
+      t.classList.toggle('activa', sel);
+      t.setAttribute('aria-selected', String(sel));
+    });
+  }
+
+  function renderizarVista() {
+    const enPlaylists = vista === 'playlists' && !playlistActivaSlug;
+    if (playlistsGrid) playlistsGrid.hidden = !enPlaylists;
+    if (videosWrap) videosWrap.hidden = enPlaylists;
+    if (controles) controles.hidden = enPlaylists;
+    if (ordenWrap) ordenWrap.hidden = Boolean(playlistActivaSlug);
+
+    const pl = playlistActivaSlug ? plPorSlug.get(playlistActivaSlug) : null;
+    if (plBar) {
+      plBar.hidden = !pl;
+      if (pl) {
+        if (plOrigen) plOrigen.textContent = pl.origen === 'youtube' ? 'Playlist de YouTube' : 'Playlist curada';
+        if (plCount) plCount.textContent = `${pl.total} ${pl.total === 1 ? 'video' : 'videos'}`;
+        if (plTitulo) plTitulo.textContent = pl.titulo;
+        if (plDesc) {
+          plDesc.textContent = pl.descripcion || '';
+          plDesc.hidden = !pl.descripcion;
+        }
+        if (plExterno) {
+          plExterno.href = pl.urlExterna || '#';
+          plExterno.hidden = !pl.urlExterna;
+        }
+        if (plReproducir) plReproducir.disabled = pl.videoIds.length === 0;
+      }
+    }
+
+    actualizarTabsActivas();
+    actualizarColaPlayer();
+
+    if (!enPlaylists) {
+      aplicarFiltrosYOrden();
+    }
+  }
+
+  function aplicarFiltrosYOrden() {
+    if (!grid) return;
+    const pl = playlistActivaSlug ? plPorSlug.get(playlistActivaSlug) : null;
+
+    let candidatas: HTMLElement[];
+    if (pl) {
+      const ordenPl = pl.videoIds.map((id: string) => cardPorId.get(id)).filter(Boolean) as HTMLElement[];
+      const setPl = new Set(pl.videoIds);
+      candidatas = ordenPl;
+      for (const c of cards) {
+        if (!setPl.has(c.dataset.id || '')) c.hidden = true;
+      }
+    } else {
+      candidatas = [...cards].sort((a, b) => {
+        const ia = Number(a.dataset.idx || 0);
+        const ib = Number(b.dataset.idx || 0);
+        return orden === 'antiguos' ? ib - ia : ia - ib;
+      });
+    }
+
+    const coincidentes: HTMLElement[] = [];
+    for (const c of candidatas) {
+      const matchCat = Boolean(pl) || !catActiva || c.dataset.cat === catActiva;
+      const matchTxt =
+        !consulta ||
+        (c.dataset.titulo || '').includes(consulta) ||
+        (c.dataset.desc || '').includes(consulta);
+      if (matchCat && matchTxt) {
+        coincidentes.push(c);
+      } else {
+        c.hidden = true;
+      }
+    }
+
+    // Reordenar DOM solo con el orden vigente
+    const restantes = candidatas.filter((c) => !coincidentes.includes(c));
+    for (const c of [...coincidentes, ...restantes]) {
+      grid.append(c);
+    }
+
+    const visibles = Math.min(limite, coincidentes.length);
+    coincidentes.forEach((c, idx) => {
+      c.hidden = idx >= limite;
+    });
+
+    if (masWrap) {
+      const hayMas = coincidentes.length > limite;
+      masWrap.hidden = !hayMas && coincidentes.length <= POR_TANDA;
+      if (btnMas) btnMas.hidden = !hayMas;
+      if (masMeta) {
+        masMeta.textContent = hayMas
+          ? `Mostrando ${visibles} de ${coincidentes.length} videos`
+          : `${coincidentes.length} ${coincidentes.length === 1 ? 'video' : 'videos'}`;
+      }
+    }
+
+    if (vacioMsg) vacioMsg.hidden = coincidentes.length > 0;
+  }
+
+  function abrirPlaylist(slug: string) {
+    if (!plPorSlug.has(slug)) return;
+    playlistActivaSlug = slug;
+    vista = 'videos';
+    catActiva = '';
+    limite = POR_TANDA;
+    renderizarVista();
+    sincronizarUrl();
+    plBar?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-yt-play]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.ytPlay;
+      if (id) abrirVideo(id, true);
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>('[data-yt-open-pl]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const slug = btn.dataset.ytOpenPl;
+      if (slug) abrirPlaylist(slug);
+    });
+  });
+
+  plVolver?.addEventListener('click', () => {
+    playlistActivaSlug = '';
+    vista = playlists.length > 0 ? 'playlists' : 'videos';
+    limite = POR_TANDA;
+    renderizarVista();
+    sincronizarUrl();
+  });
+
+  plReproducir?.addEventListener('click', () => {
+    const pl = playlistActivaSlug ? plPorSlug.get(playlistActivaSlug) : null;
+    if (pl && pl.videoIds.length > 0) abrirVideo(pl.videoIds[0], true);
+  });
+
+  btnPrev?.addEventListener('click', () => {
+    const pl = playlistActivaSlug ? plPorSlug.get(playlistActivaSlug) : null;
+    if (!pl || !activoId) return;
+    const idx = pl.videoIds.indexOf(activoId);
+    if (idx > 0) abrirVideo(pl.videoIds[idx - 1], false);
+  });
+
+  btnNext?.addEventListener('click', () => {
+    const pl = playlistActivaSlug ? plPorSlug.get(playlistActivaSlug) : null;
+    if (!pl || !activoId) return;
+    const idx = pl.videoIds.indexOf(activoId);
+    if (idx >= 0 && idx < pl.videoIds.length - 1) abrirVideo(pl.videoIds[idx + 1], false);
+  });
+
+  btnCerrar?.addEventListener('click', cerrarReproductor);
+
+  btnCopiar?.addEventListener('click', async () => {
+    const enlace = window.location.href;
+    try {
+      await navigator.clipboard.writeText(enlace);
+      if (txtCopiar) txtCopiar.textContent = '¡Enlace copiado!';
+      window.clearTimeout(copiarTimer);
+      copiarTimer = window.setTimeout(() => {
+        if (txtCopiar) txtCopiar.textContent = 'Copiar enlace';
+      }, 2000);
+    } catch {}
+  });
+
+  tabs.forEach((t) => {
+    t.addEventListener('click', () => {
+      const nextVista = t.dataset.ytTab || 'videos';
+      playlistActivaSlug = '';
+      vista = nextVista;
+      catActiva = nextVista === 'videos' ? t.dataset.ytCat || '' : '';
+      limite = POR_TANDA;
+      renderizarVista();
+      sincronizarUrl();
+    });
+  });
+
+  buscarInput?.addEventListener('input', () => {
+    consulta = buscarInput.value.trim().toLowerCase();
+    limite = POR_TANDA;
+    if (limpiarBtn) limpiarBtn.hidden = !consulta;
+    aplicarFiltrosYOrden();
+  });
+
+  limpiarBtn?.addEventListener('click', () => {
+    if (!buscarInput) return;
+    buscarInput.value = '';
+    consulta = '';
+    limite = POR_TANDA;
+    limpiarBtn.hidden = true;
+    aplicarFiltrosYOrden();
+    buscarInput.focus();
+  });
+
+  ordenBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      orden = b.dataset.ytOrden || 'recientes';
+      ordenBtns.forEach((x) => x.classList.toggle('activo', x === b));
+      aplicarFiltrosYOrden();
+    });
+  });
+
+  btnMas?.addEventListener('click', () => {
+    limite += POR_TANDA;
+    aplicarFiltrosYOrden();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && activoId) {
+      cerrarReproductor();
+    }
+  });
+
+  const params = new URLSearchParams(window.location.search);
+  const paramList = params.get('list');
+  const paramV = params.get('v');
+  if (paramList && plPorSlug.has(paramList)) {
+    playlistActivaSlug = paramList;
+    vista = 'videos';
+  }
+  renderizarVista();
+  if (paramV && porId.has(paramV)) {
+    abrirVideo(paramV, false);
+  }
+</script>

@@ -1,0 +1,505 @@
+---
+import '../../styles/webcomics-desktop.css';
+import Base from '../../layouts/Base.astro';
+import CarruselMovil from '../../components/CarruselMovil.astro';
+import Foto from '../../components/Foto.astro';
+import Icono from '../../components/Icono.astro';
+import { sitio } from '../../../sitio.js';
+import { getPosts, seriesDe, ruta, formatoFecha, urlPost, portadaDe } from '../../lib/utils.js';
+import {
+  construirSlidesCatalogo,
+  etiquetaConteoCapitulos,
+  etiquetaModoLectura,
+  etiquetaUltimoCapitulo,
+  extraerVistaPaginas,
+  normalizarModoFiltro,
+  resumenSerie,
+} from '../../lib/webcomics-vista.js';
+
+const series = seriesDe(await getPosts());
+const w = sitio.webcomics;
+const t = sitio.textos;
+const colores = ['morado', 'azul', 'naranja', 'rosa', 'verde', 'amarillo'];
+const totalCapitulos = series.reduce((acc, s) => acc + s.capitulos.length, 0);
+
+const itemsMovil = series.map((s, i) => {
+  const conteo = etiquetaConteoCapitulos(s.capitulos.length, t);
+  const fecha = formatoFecha(s.ultimo.data.fecha);
+  return {
+    titulo: s.nombre,
+    meta: `${conteo} · ${fecha}`,
+    imagen: s.portada,
+    alt: s.nombre,
+    href: ruta(`/webcomics/${s.slug}/`),
+    color: colores[i % colores.length],
+  };
+});
+
+// Prepara los slides del escaparate principal (funciona con 1 sola serie o con muchas)
+const metaSlides = construirSlidesCatalogo(series, colores);
+const slides = metaSlides
+  .map((item, idx) => {
+    const serie = series.find((s) => s.slug === item.serieSlug);
+    if (!serie) return null;
+    const primero = serie.capitulos[0];
+    const ultimo = serie.ultimo;
+    const fechaSerie = formatoFecha(ultimo.data.fecha);
+
+    if (item.tipo === 'serie') {
+      const paginasAbanico = [];
+      for (const cap of serie.capitulos) {
+        for (const p of extraerVistaPaginas(cap, 2)) {
+          if (p !== serie.portada && !paginasAbanico.includes(p)) paginasAbanico.push(p);
+          if (paginasAbanico.length >= 2) break;
+        }
+        if (paginasAbanico.length >= 2) break;
+      }
+      return {
+        id: `serie-${serie.slug}`,
+        numero: String(idx + 1).padStart(2, '0'),
+        color: item.color,
+        etiquetaTab: serie.nombre,
+        kicker: series.length > 1 ? 'Serie destacada' : 'Colección principal',
+        meta: resumenSerie(serie, fechaSerie, t),
+        titulo: serie.nombre,
+        subtitulo: '',
+        descripcion: primero.data.descripcion ?? '',
+        portada: serie.portada,
+        abanico: paginasAbanico,
+        ctaTexto: t.empezarLeer,
+        ctaHref: urlPost(primero),
+        secTexto: t.verSerie ?? 'Ver serie',
+        secHref: ruta(`/webcomics/${serie.slug}/`),
+        specs: [
+          { label: t.lectura ?? 'Lectura', valor: etiquetaModoLectura(primero.data.comic) },
+          { label: t.verCapitulos ?? 'Capítulos', valor: etiquetaConteoCapitulos(serie.capitulos.length, t) },
+          { label: t.ultimoCap, valor: etiquetaUltimoCapitulo(ultimo, t) },
+        ],
+      };
+    }
+
+    const cap = serie.capitulos.find((c) => c.slug === item.capituloSlug);
+    if (!cap) return null;
+    const numCap = cap.data.comic.capitulo
+      ? `${t.capitulo} ${cap.data.comic.capitulo}`
+      : t.comic ?? 'Capítulo';
+    const paginasCap = extraerVistaPaginas(cap, 3);
+    const portadaBase = portadaDe(cap) || serie.portada;
+    const portadaCap =
+      portadaBase === serie.portada && paginasCap[0] && paginasCap[0] !== serie.portada
+        ? paginasCap[0]
+        : portadaBase;
+    const abanicoCap = paginasCap.filter((p) => p !== portadaCap).slice(0, 2);
+    if (abanicoCap.length < 2 && serie.portada && serie.portada !== portadaCap && !abanicoCap.includes(serie.portada)) {
+      abanicoCap.push(serie.portada);
+    }
+    const totalPags = cap.data.comic?.paginas?.length ?? 0;
+
+    return {
+      id: `cap-${cap.slug}`,
+      numero: String(idx + 1).padStart(2, '0'),
+      color: item.color,
+      etiquetaTab: cap.data.comic.capitulo ? `${t.capAbrev ?? 'Cap.'} ${cap.data.comic.capitulo} · ${cap.data.titulo}` : cap.data.titulo,
+      kicker: numCap,
+      meta: [serie.nombre, formatoFecha(cap.data.fecha)].filter(Boolean).join(' · '),
+      titulo: cap.data.titulo,
+      subtitulo: '',
+      descripcion: cap.data.descripcion ?? '',
+      portada: portadaCap,
+      abanico: abanicoCap,
+      ctaTexto: t.leerCapitulo ?? 'Leer capítulo',
+      ctaHref: urlPost(cap),
+      secTexto: t.verSerie ?? 'Ver serie',
+      secHref: ruta(`/webcomics/${serie.slug}/`),
+      specs: [
+        { label: t.lectura ?? 'Lectura', valor: etiquetaModoLectura(cap.data.comic) },
+        { label: 'Extensión', valor: `${totalPags} ${totalPags === 1 ? (t.pagina ?? 'página').toLowerCase() : (t.paginas ?? 'páginas')}` },
+        { label: t.publicado ?? 'Publicado', valor: formatoFecha(cap.data.fecha) },
+      ],
+    };
+  })
+  .filter(Boolean);
+
+const unicaSerie = series.length === 1 ? series[0] : null;
+const modosUnicos = unicaSerie
+  ? new Set(unicaSerie.capitulos.map((c) => normalizarModoFiltro(c.data.comic)))
+  : new Set();
+const mostrarFiltrosCapitulos = Boolean(unicaSerie && modosUnicos.size > 1);
+
+const resumenCatalogo =
+  series.length > 0
+    ? `${series.length} ${series.length === 1 ? 'serie' : 'series'} · ${etiquetaConteoCapitulos(totalCapitulos, t)}`
+    : '';
+
+const imagenesSeries = series.map((s) => s.portada).filter(Boolean);
+const jsonLdWebcomics = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: w.titulo,
+  description: w.descripcion,
+  url: new URL(ruta('/webcomics/'), Astro.site).href,
+  inLanguage: sitio.idioma,
+};
+---
+
+<Base
+  titulo={w.titulo}
+  descripcion={w.descripcion}
+  imagenesCandidatas={imagenesSeries}
+  imagenAlt={series[0]?.nombre || w.titulo}
+  jsonLd={jsonLdWebcomics}
+>
+  <!-- ===== MÓVIL (<= 700px): carrusel con portadas flotantes ===== -->
+  <CarruselMovil
+    etiqueta={w.etiqueta}
+    titulo={w.titulo}
+    descripcion={w.descripcion}
+    emoji={w.emoji}
+    color="morado"
+    items={itemsMovil}
+    boton={t.verSerie ?? 'VER SERIE'}
+    vacio={w.vacio}
+  />
+
+  <!-- ===== ESCRITORIO (> 700px): catálogo digital con slides y cards flotantes ===== -->
+  <div class="contenedor wc-escritorio">
+    <header class="wc-catalog-head">
+      <div>
+        {w.etiqueta && <p class="wc-catalog-eyebrow">{w.etiqueta}</p>}
+        <h1 class="wc-catalog-title">
+          {sitio.tema?.estilo?.mostrarIconosTitulo && w.emoji && <span aria-hidden="true">{w.emoji}</span>}
+          <span>{w.titulo}</span>
+        </h1>
+        {w.descripcion && <p class="wc-catalog-desc">{w.descripcion}</p>}
+      </div>
+      {resumenCatalogo && <p class="wc-catalog-meta">{resumenCatalogo}</p>}
+    </header>
+
+    {slides.length > 0 ? (
+      <>
+        <!-- Escaparate cinematográfico con slides y pila 3D flotante -->
+        <section
+          class="wc-showcase"
+          aria-roledescription="carrusel"
+          aria-label={w.titulo}
+          data-wc-showcase
+          tabindex="0"
+        >
+          <div class="wc-backdrops" aria-hidden="true">
+            {slides.map((s, idx) => (
+              <div
+                class:list={['wc-backdrop', { activa: idx === 0 }]}
+                style={`--slide-accent:var(--c-${s.color})`}
+                data-wc-backdrop
+              >
+                {s.portada && (
+                  <img class="wc-backdrop-img" src={s.portada} alt="" loading={idx === 0 ? 'eager' : 'lazy'} decoding="async" />
+                )}
+                <div class="wc-backdrop-aura"></div>
+              </div>
+            ))}
+          </div>
+          <div class="wc-showcase-scrim" aria-hidden="true"></div>
+
+          <div class="wc-slides-track" data-wc-swipe>
+            {slides.map((s, idx) => (
+              <article
+                class:list={['wc-slide', { activa: idx === 0 }]}
+                style={`--slide-accent:var(--c-${s.color});--slide-accent-ink:var(--t-${s.color}, #121212)`}
+                data-wc-slide
+                data-color={s.color}
+                aria-hidden={idx !== 0}
+              >
+                <div class="wc-slide-info">
+                  <p class="wc-slide-kicker">
+                    <span class="wc-slide-kicker-num">{s.numero}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{s.kicker}</span>
+                    {s.meta && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>{s.meta}</span>
+                      </>
+                    )}
+                  </p>
+
+                  <h2 class="wc-slide-title">{s.titulo}</h2>
+                  {s.descripcion && <p class="wc-slide-desc">{s.descripcion}</p>}
+
+                  <div class="wc-slide-specs">
+                    {s.specs.map((sp) => (
+                      <div class="wc-spec">
+                        <span class="wc-spec-label">{sp.label}</span>
+                        <span class="wc-spec-val">{sp.valor}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div class="wc-slide-actions">
+                    <a class="wc-cta-primary" href={s.ctaHref}>
+                      <span class="wc-play-tri" aria-hidden="true"></span>
+                      <span>{s.ctaTexto}</span>
+                    </a>
+                    <a class="wc-cta-secondary" href={s.secHref}>
+                      <span>{s.secTexto}</span>
+                      <Icono nombre="flecha-derecha" tamano={15} />
+                    </a>
+                  </div>
+                </div>
+
+                <div class="wc-slide-visual">
+                  <div class="wc-cover-stack" data-wc-tilt>
+                    {s.abanico[0] && (
+                      <div class="wc-stack-card wc-stack-back-1" aria-hidden="true">
+                        <img src={s.abanico[0]} alt="" loading={idx === 0 ? 'eager' : 'lazy'} decoding="async" />
+                      </div>
+                    )}
+                    {s.abanico[1] && (
+                      <div class="wc-stack-card wc-stack-back-2" aria-hidden="true">
+                        <img src={s.abanico[1]} alt="" loading={idx === 0 ? 'eager' : 'lazy'} decoding="async" />
+                      </div>
+                    )}
+                    <a class="wc-stack-main" href={s.ctaHref} aria-label={`${s.ctaTexto}: ${s.titulo}`}>
+                      {s.portada ? (
+                        <Foto
+                          src={s.portada}
+                          alt={s.titulo}
+                          widths={[360, 640]}
+                          sizes="288px"
+                          loading={idx === 0 ? 'eager' : 'lazy'}
+                          decoding="async"
+                        />
+                      ) : (
+                        <span class="wc-stack-fallback" aria-hidden="true">{w.emoji || '💬'}</span>
+                      )}
+                    </a>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {slides.length > 1 && (
+            <div class="wc-showcase-dock">
+              <div class="wc-dock-tabs" role="tablist" aria-label="Diapositivas destacadas">
+                {slides.map((s, idx) => (
+                  <button
+                    type="button"
+                    role="tab"
+                    class:list={['wc-dock-tab', { activo: idx === 0 }]}
+                    aria-selected={idx === 0}
+                    data-wc-dot={idx}
+                  >
+                    <span class="wc-dock-track" aria-hidden="true">
+                      <span class="wc-dock-fill"></span>
+                    </span>
+                    <span class="wc-dock-label">
+                      <span class="wc-dock-num">{s.numero}</span>
+                      {s.etiquetaTab}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              <div class="wc-dock-controls">
+                <span class="wc-dock-counter" data-wc-counter>
+                  01 / {String(slides.length).padStart(2, '0')}
+                </span>
+                <button
+                  type="button"
+                  class="wc-dock-btn"
+                  data-wc-autoplay
+                  data-estado="activo"
+                  aria-pressed="false"
+                  aria-label="Pausar rotación automática"
+                >
+                  <svg class="wc-icon-pause" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <rect x="6" y="4" width="4" height="16" rx="1" />
+                    <rect x="14" y="4" width="4" height="16" rx="1" />
+                  </svg>
+                  <svg class="wc-icon-play" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                </button>
+                <button type="button" class="wc-dock-btn" data-wc-prev aria-label="Slide anterior">
+                  <Icono nombre="chevron-izquierda" tamano={18} />
+                </button>
+                <button type="button" class="wc-dock-btn" data-wc-next aria-label="Slide siguiente">
+                  <Icono nombre="chevron-derecha" tamano={18} />
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+
+        <!-- Estantería de cards flotantes -->
+        {unicaSerie ? (
+          <section class="wc-deck-section" aria-label={t.verCapitulos} data-wc-deck>
+            <div class="wc-deck-head">
+              <div class="wc-deck-title-group">
+                <h2 class="wc-deck-title">{t.verCapitulos}</h2>
+                <span
+                  class="wc-deck-count"
+                  data-wc-deck-count
+                  data-sing={(t.capitulo ?? 'capítulo').toLowerCase()}
+                  data-plur={t.capitulos ?? 'capítulos'}
+                >
+                  {etiquetaConteoCapitulos(unicaSerie.capitulos.length, t)}
+                </span>
+              </div>
+
+              {mostrarFiltrosCapitulos && (
+                <div class="wc-deck-tools">
+                  <div class="wc-filter-bar" role="group" aria-label="Filtrar por formato de lectura">
+                    <button type="button" class="wc-filter-btn activo" data-wc-filter="todos" aria-pressed="true">
+                      Todos
+                    </button>
+                    <button type="button" class="wc-filter-btn" data-wc-filter="vertical" aria-pressed="false">
+                      Vertical
+                    </button>
+                    <button type="button" class="wc-filter-btn" data-wc-filter="paginado" aria-pressed="false">
+                      Paginado
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div class:list={['wc-float-grid', { muchos: unicaSerie.capitulos.length > 2 }]}>
+              {unicaSerie.capitulos.map((c, idx) => {
+                const modoFiltro = normalizarModoFiltro(c.data.comic);
+                const modoTexto = etiquetaModoLectura(c.data.comic);
+                const totalPags = c.data.comic?.paginas?.length ?? 0;
+                const pagsTexto = `${totalPags} ${totalPags === 1 ? (t.pagina ?? 'página').toLowerCase() : (t.paginas ?? 'páginas')}`;
+                const numDisplay = String(c.data.comic.capitulo || idx + 1).padStart(2, '0');
+                const metaCap = [formatoFecha(c.data.fecha), modoTexto, pagsTexto].filter(Boolean).join(' · ');
+                const cover = portadaDe(c) || unicaSerie.portada;
+                const paginasPreview = extraerVistaPaginas(c, 2).filter((p) => p !== cover);
+                const peekSrc = paginasPreview[0] || '';
+                const acento = colores[(idx + 1) % colores.length];
+
+                return (
+                  <a
+                    class="wc-float-card"
+                    style={`--card-accent:var(--c-${acento})`}
+                    href={urlPost(c)}
+                    data-wc-card
+                    data-modo={modoFiltro}
+                  >
+                    <div class="wc-float-media">
+                      {peekSrc && (
+                        <div class="wc-float-peek" aria-hidden="true">
+                          <img src={peekSrc} alt="" loading="lazy" decoding="async" />
+                        </div>
+                      )}
+                      <div class="wc-float-cover">
+                        {cover ? (
+                          <Foto
+                            src={cover}
+                            alt={c.data.portadaAlt || c.data.titulo}
+                            widths={[240, 420]}
+                            sizes="168px"
+                            loading={idx < 4 ? 'eager' : 'lazy'}
+                            decoding="async"
+                          />
+                        ) : (
+                          <span class="wc-float-fallback" aria-hidden="true">{w.emoji || '💬'}</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div class="wc-float-body">
+                      <div class="wc-float-top">
+                        <span class="wc-float-num" aria-hidden="true">{numDisplay}</span>
+                        <p class="wc-float-meta">{metaCap}</p>
+                        <h3 class="wc-float-title">{c.data.titulo}</h3>
+                        {c.data.descripcion && <p class="wc-float-desc">{c.data.descripcion}</p>}
+                      </div>
+
+                      <div class="wc-float-foot">
+                        <span class="wc-float-cta">
+                          <span>{t.leerCapitulo ?? 'Leer capítulo'}</span>
+                          <Icono nombre="flecha-derecha" tamano={15} />
+                        </span>
+                      </div>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+
+            <p class="wc-deck-empty" data-wc-deck-empty hidden>
+              No hay capítulos en este formato todavía.
+            </p>
+          </section>
+        ) : (
+          <section class="wc-deck-section" aria-label="Biblioteca de series" data-wc-deck>
+            <div class="wc-deck-head">
+              <div class="wc-deck-title-group">
+                <h2 class="wc-deck-title">Biblioteca</h2>
+                <span class="wc-deck-count">{series.length} series</span>
+              </div>
+
+              <div class="wc-deck-tools">
+                <div class="wc-scroll-nav" data-wc-scroll-nav hidden>
+                  <button type="button" class="wc-scroll-btn" data-wc-scroll-prev aria-label="Desplazar a la izquierda">
+                    <Icono nombre="chevron-izquierda" tamano={18} />
+                  </button>
+                  <button type="button" class="wc-scroll-btn" data-wc-scroll-next aria-label="Desplazar a la derecha">
+                    <Icono nombre="chevron-derecha" tamano={18} />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="wc-poster-rail" data-wc-rail>
+              {series.map((s, idx) => {
+                const acento = colores[idx % colores.length];
+                const fecha = formatoFecha(s.ultimo.data.fecha);
+                return (
+                  <a
+                    class="wc-poster-card"
+                    style={`--card-accent:var(--c-${acento})`}
+                    href={ruta(`/webcomics/${s.slug}/`)}
+                  >
+                    <div class="wc-poster-frame">
+                      {s.portada ? (
+                        <Foto
+                          src={s.portada}
+                          alt={s.nombre}
+                          widths={[320, 520]}
+                          sizes="264px"
+                          loading={idx < 4 ? 'eager' : 'lazy'}
+                          decoding="async"
+                        />
+                      ) : (
+                        <span class="wc-float-fallback" aria-hidden="true">{w.emoji || '💬'}</span>
+                      )}
+                      <div class="wc-poster-scrim" aria-hidden="true"></div>
+                      <div class="wc-poster-overlay">
+                        <span class="wc-poster-meta">
+                          {etiquetaConteoCapitulos(s.capitulos.length, t)}
+                          {fecha ? ` · ${fecha}` : ''}
+                        </span>
+                        <h3 class="wc-poster-title">{s.nombre}</h3>
+                      </div>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          </section>
+        )}
+      </>
+    ) : (
+      <div class="wc-empty-stage">
+        <div class="wc-empty-emoji" aria-hidden="true">{w.emoji || '💬'}</div>
+        <p class="vacio">{w.vacio}</p>
+      </div>
+    )}
+  </div>
+</Base>
+
+<script>
+  import '../../scripts/webcomics-catalogo.js';
+</script>

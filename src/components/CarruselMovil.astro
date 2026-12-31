@@ -1,0 +1,167 @@
+---
+// Escaparate minimalista en móvil compartido por /webcomics/ y /webcomics/[serie]/:
+// arriba va la presentación de la página (Cabecera), en el centro la portada 4:5
+// protagonista (con carrusel horizontal si hay varios elementos) y debajo la info limpia.
+import '../styles/slides.css';
+import Cabecera from './Cabecera.astro';
+import Foto from './Foto.astro';
+import Icono from './Icono.astro';
+
+const {
+  etiqueta = '',
+  titulo = '',
+  descripcion = '',
+  emoji = '',
+  color = 'morado',
+  items = [],
+  boton = 'VER',
+  vacio = '',
+} = Astro.props;
+
+const primero = items[0];
+---
+
+<section class="wc-movil wc-catalogo" data-wc-catalogo aria-label={titulo}>
+  <Cabecera etiqueta={etiqueta} titulo={titulo} descripcion={descripcion} color={color} emoji={emoji} />
+
+  {items.length > 0 ? (
+    <>
+      <div class:list={['wc-carrusel', { 'una-sola': items.length === 1 }]} data-wc-carrusel>
+        {items.map((item, idx) => (
+          <a
+            href={item.href}
+            class:list={['wc-poster', { activa: idx === 0 }]}
+            style={`--acento:var(--c-${item.color});--acento-t:var(--t-${item.color}, #121212)`}
+            aria-label={item.titulo}
+            data-wc-poster
+            data-color={item.color}
+            data-nombre={item.titulo}
+            data-meta={item.meta}
+            data-href={item.href}
+          >
+            {item.imagen ? (
+              <Foto
+                class="wc-poster-img"
+                src={item.imagen}
+                alt={item.alt || item.titulo}
+                widths={[400, 640, 840]}
+                sizes="75vw"
+                loading={idx === 0 ? 'eager' : 'lazy'}
+                decoding="async"
+              />
+            ) : (
+              <span class="wc-poster-fondo" aria-hidden="true">{emoji || '💬'}</span>
+            )}
+          </a>
+        ))}
+      </div>
+
+      <div
+        class="wc-detalle"
+        data-wc-detalle
+        style={`--acento:var(--c-${primero.color});--acento-t:var(--t-${primero.color}, #121212)`}
+      >
+        <h2 class="wc-detalle-titulo" data-wc-titulo>{primero.titulo}</h2>
+        <p class="wc-detalle-meta" data-wc-meta>{primero.meta}</p>
+
+        <div class="wc-detalle-acciones">
+          <a class="wc-detalle-cta" href={primero.href} data-wc-cta>
+            <span>{boton}</span>
+            <Icono nombre="flecha-derecha" tamano={15} />
+          </a>
+
+          <div class="wc-puntos" data-wc-puntos hidden={items.length <= 1}>
+            {items.map((item, idx) => (
+              <button
+                type="button"
+                class:list={['wc-punto', { activo: idx === 0 }]}
+                aria-label={item.titulo}
+                data-wc-punto={idx}
+              ></button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </>
+  ) : (
+    <div class="wc-vacio-wrap">
+      <div class="wc-vacio-marco" aria-hidden="true">{emoji || '💬'}</div>
+      {vacio && <p class="wc-detalle-meta">{vacio}</p>}
+    </div>
+  )}
+</section>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-wc-catalogo]').forEach((raiz) => {
+    const carrusel = raiz.querySelector<HTMLElement>('[data-wc-carrusel]');
+    const detalle = raiz.querySelector<HTMLElement>('[data-wc-detalle]');
+    const tituloEl = raiz.querySelector<HTMLElement>('[data-wc-titulo]');
+    const metaEl = raiz.querySelector<HTMLElement>('[data-wc-meta]');
+    const ctaEl = raiz.querySelector<HTMLAnchorElement>('[data-wc-cta]');
+    const posters = Array.from(raiz.querySelectorAll<HTMLAnchorElement>('[data-wc-poster]'));
+    const puntos = Array.from(raiz.querySelectorAll<HTMLButtonElement>('[data-wc-punto]'));
+
+    let scrollFrame = 0;
+
+    const activarPoster = (poster: HTMLAnchorElement | undefined) => {
+      if (!poster) return;
+      posters.forEach((p) => p.classList.toggle('activa', p === poster));
+
+      const idx = posters.indexOf(poster);
+      puntos.forEach((pt, i) => pt.classList.toggle('activo', i === idx));
+
+      const c = poster.dataset.color || 'morado';
+      if (detalle) {
+        detalle.style.setProperty('--acento', `var(--c-${c})`);
+        detalle.style.setProperty('--acento-t', `var(--t-${c}, #121212)`);
+      }
+      if (tituloEl) tituloEl.textContent = poster.dataset.nombre || '';
+      if (metaEl) metaEl.textContent = poster.dataset.meta || '';
+      if (ctaEl && poster.dataset.href) ctaEl.href = poster.dataset.href;
+    };
+
+    const detectarCentrado = () => {
+      scrollFrame = 0;
+      if (!carrusel || !posters.length) return;
+      const centro = carrusel.scrollLeft + carrusel.clientWidth / 2;
+      let mejor = posters[0];
+      let minDist = Infinity;
+      for (const p of posters) {
+        const pCentro = p.offsetLeft + p.offsetWidth / 2;
+        const dist = Math.abs(pCentro - centro);
+        if (dist < minDist) {
+          minDist = dist;
+          mejor = p;
+        }
+      }
+      activarPoster(mejor);
+    };
+
+    carrusel?.addEventListener(
+      'scroll',
+      () => {
+        if (!scrollFrame) scrollFrame = requestAnimationFrame(detectarCentrado);
+      },
+      { passive: true },
+    );
+
+    posters.forEach((poster) => {
+      poster.addEventListener('click', (e) => {
+        if (!poster.classList.contains('activa')) {
+          e.preventDefault();
+          poster.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+          activarPoster(poster);
+        }
+      });
+    });
+
+    puntos.forEach((pt, i) => {
+      pt.addEventListener('click', () => {
+        const p = posters[i];
+        if (!p) return;
+        p.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        activarPoster(p);
+      });
+    });
+  });
+</script>

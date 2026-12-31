@@ -1,0 +1,366 @@
+---
+import Base from '../../layouts/Base.astro';
+import Cabecera from '../../components/Cabecera.astro';
+import PostCard from '../../components/PostCard.astro';
+import Sidebar from '../../components/Sidebar.astro';
+import Icono from '../../components/Icono.astro';
+import { sitio } from '../../../sitio.js';
+import {
+  getArticulos,
+  contarCategorias,
+  contarEtiquetas,
+  categoriaInfo,
+  portadaDe,
+  ruta,
+  tiempoLectura,
+} from '../../lib/utils.js';
+import { normalizarBusqueda } from '../../lib/articulos-consulta.js';
+
+const posts = await getArticulos();
+const categorias = contarCategorias(posts);
+const etiquetas = contarEtiquetas(posts).slice(0, 18);
+// Estilo Pinterest (columnas con alturas distintas y fijas) o cuadrícula normal: sitio.listado.estilo
+const pin = sitio.listado.estilo === 'pinterest';
+const l = sitio.listado;
+const t = sitio.textos;
+
+const textoDe = (p) =>
+  normalizarBusqueda([p.data.titulo, p.data.descripcion, categoriaInfo(p.data.categoria).nombre, p.data.etiquetas.join(' ')].join(' '));
+
+const imagenesArticulos = posts.map((p) => portadaDe(p)).filter(Boolean);
+const primerConFoto = posts.find((p) => Boolean(portadaDe(p)));
+const descArticulos = `${l.descripcion} (${posts.length} ${posts.length === 1 ? 'publicación' : 'publicaciones'}).`;
+const jsonLdArticulos = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: `${l.titulo} · ${sitio.nombre}`,
+  description: descArticulos,
+  url: new URL(ruta('/articulos/'), Astro.site).href,
+  inLanguage: sitio.idioma,
+};
+---
+
+<Base
+  titulo={l.titulo}
+  descripcion={descArticulos}
+  imagenesCandidatas={imagenesArticulos}
+  imagenAlt={primerConFoto?.data.portadaAlt || primerConFoto?.data.titulo || l.titulo}
+  jsonLd={jsonLdArticulos}
+>
+  <div class="contenedor">
+    <Cabecera etiqueta={l.etiqueta} titulo={l.titulo} descripcion={l.descripcion} />
+
+    <div class="layout">
+      <section data-filtro data-lote={l.porPagina} data-texto-resultados={t.explorarResultados}>
+        <div class="filtro-articulos">
+          <div class="art-search-wrap">
+            <label class="explorador-barra">
+              <Icono nombre="buscar" tamano={18} />
+              <input
+                class="explorador-input"
+                type="text"
+                inputmode="search"
+                enterkeyhint="search"
+                placeholder={t.explorarPlaceholder}
+                aria-label={t.explorarPlaceholder}
+                autocomplete="off"
+              />
+            </label>
+            <button type="button" class="art-clear-q" data-limpiar-q aria-label="Limpiar búsqueda" hidden>
+              <Icono nombre="cerrar" tamano={15} />
+            </button>
+          </div>
+
+          <div class="art-toolbar">
+            <div class="art-toolbar-meta">
+              <p class="explorador-estado" data-estado role="status" aria-live="polite"></p>
+              <button type="button" class="art-limpiar-btn" data-art-limpiar hidden>
+                Limpiar filtros
+              </button>
+            </div>
+
+            <div class="art-toolbar-actions">
+              <button
+                type="button"
+                class="art-filtro-btn"
+                data-art-abrir
+                aria-haspopup="dialog"
+                aria-expanded="false"
+                aria-controls="art-filtro-drawer"
+              >
+                <Icono nombre="filtros" tamano={15} />
+                <span data-art-filtro-txt>Filtrar</span>
+              </button>
+
+              <label class="art-orden-wrap">
+                <span>Orden:</span>
+                <select class="art-orden-select" data-orden aria-label="Ordenar artículos">
+                  <option value="recientes">Más recientes</option>
+                  <option value="antiguos">Más antiguos</option>
+                  <option value="corta">Lectura corta</option>
+                  <option value="larga">Lectura larga</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="art-drawer" id="art-filtro-drawer" data-art-drawer hidden role="dialog" aria-modal="true" aria-label="Filtrar artículos">
+          <div class="art-drawer-backdrop" data-art-cerrar></div>
+          <aside class="art-drawer-panel">
+            <header class="art-drawer-head">
+              <h2 class="art-drawer-title">Filtrar artículos</h2>
+              <button type="button" class="art-drawer-close" data-art-cerrar aria-label="Cerrar filtros">
+                <Icono nombre="cerrar" tamano={18} />
+              </button>
+            </header>
+
+            <div class="art-drawer-body">
+              <div class="art-drawer-sec">
+                <p class="art-drawer-sec-title">Temas</p>
+                <div class="art-drawer-list">
+                  <button type="button" class="art-drawer-opt activo" data-tema-opt="" data-tema-nombre={t.todosLosTemas}>
+                    <span>{t.todosLosTemas}</span>
+                    <span class="art-drawer-opt-meta">{posts.length}</span>
+                  </button>
+                  {
+                    categorias.map((c) => (
+                      <button
+                        type="button"
+                        class="art-drawer-opt"
+                        data-tema-opt={c.clave}
+                        data-tema-nombre={c.nombre}
+                        style={`--acento:var(--c-${c.color})`}
+                      >
+                        <span>{c.nombre}</span>
+                        <span class="art-drawer-opt-meta">{c.total}</span>
+                      </button>
+                    ))
+                  }
+                </div>
+              </div>
+
+              {etiquetas.length > 0 && (
+                <div class="art-drawer-sec">
+                  <p class="art-drawer-sec-title">Etiquetas</p>
+                  <div class="art-drawer-tags">
+                    <button type="button" class="art-drawer-tag activo" data-tag-opt="">Todas</button>
+                    {
+                      etiquetas.map((e) => (
+                        <button type="button" class="art-drawer-tag" data-tag-opt={e.slug} data-tag-nombre={e.nombre}>
+                          #{e.nombre}
+                        </button>
+                      ))
+                    }
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <footer class="art-drawer-foot">
+              <span class="explorador-estado" data-drawer-estado>{posts.length} {t.explorarResultados}</span>
+              <button type="button" class="art-drawer-reset" data-art-limpiar hidden>Restablecer</button>
+            </footer>
+          </aside>
+        </div>
+
+        <div class:list={['posts-grid', 'posts-grid-lista', 'posts-borde', { 'posts-pin': pin }]} data-art-grid>
+          {
+            posts.map((p, i) => (
+              <div
+                class={pin ? `pin pin-${i % 5}` : undefined}
+                data-item
+                data-cat={p.data.categoria}
+                data-tags={p.data.etiquetas.map((e) => normalizarBusqueda(e)).join(',')}
+                data-fecha={p.data.fecha.valueOf()}
+                data-mins={tiempoLectura(p.body)}
+                data-texto={textoDe(p)}
+              >
+                <PostCard post={p} />
+              </div>
+            ))
+          }
+        </div>
+
+        <p class="vacio" data-vacio hidden>{t.explorarVacio}</p>
+        <p class="filtro-mas" data-mas-caja hidden>
+          <button class="btn-cta" type="button" data-mas-btn>{t.mostrarMas}</button>
+        </p>
+      </section>
+
+      <Sidebar />
+    </div>
+  </div>
+
+  <script>
+    import {
+      ORDENES_VALIDOS,
+      filtrarYOrdenarArticulos,
+      normalizarBusqueda,
+      serializarConsultaArticulos,
+    } from '../../lib/articulos-consulta.js';
+
+    const raiz = document.querySelector<HTMLElement>('[data-filtro]');
+    const grid = raiz?.querySelector<HTMLElement>('[data-art-grid]');
+    const input = raiz?.querySelector<HTMLInputElement>('.explorador-input');
+    const clearQ = raiz?.querySelector<HTMLButtonElement>('[data-limpiar-q]');
+    const estado = raiz?.querySelector<HTMLElement>('[data-estado]');
+    const vacio = raiz?.querySelector<HTMLElement>('[data-vacio]');
+    const masCaja = raiz?.querySelector<HTMLElement>('[data-mas-caja]');
+    const masBtn = raiz?.querySelector<HTMLButtonElement>('[data-mas-btn]');
+    const ordenSel = raiz?.querySelector<HTMLSelectElement>('[data-orden]');
+    const limpiarBtns = Array.from(raiz?.querySelectorAll<HTMLButtonElement>('[data-art-limpiar]') ?? []);
+
+    const drawer = raiz?.querySelector<HTMLElement>('[data-art-drawer]');
+    const abrirBtn = raiz?.querySelector<HTMLButtonElement>('[data-art-abrir]');
+    const filtroTxt = raiz?.querySelector<HTMLElement>('[data-art-filtro-txt]');
+    const cerrarBtns = Array.from(raiz?.querySelectorAll<HTMLElement>('[data-art-cerrar]') ?? []);
+    const drawerEstado = raiz?.querySelector<HTMLElement>('[data-drawer-estado]');
+    const temaOpts = Array.from(raiz?.querySelectorAll<HTMLButtonElement>('[data-tema-opt]') ?? []);
+    const tagOpts = Array.from(raiz?.querySelectorAll<HTMLButtonElement>('[data-tag-opt]') ?? []);
+
+    if (raiz && grid && input && estado && vacio && masCaja && masBtn && ordenSel) {
+      const items = Array.from(grid.querySelectorAll<HTMLElement>('[data-item]')).map((el) => ({
+        el,
+        categoria: el.dataset.cat ?? '',
+        etiquetas: (el.dataset.tags ?? '').split(',').filter(Boolean),
+        fechaMs: Number(el.dataset.fecha) || 0,
+        minutos: Number(el.dataset.mins) || 1,
+        texto: el.dataset.texto ?? '',
+      }));
+      const LOTE = Number(raiz.dataset.lote) || 12;
+      const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+      let closeTimer = 0;
+
+      const params = new URLSearchParams(location.search);
+      input.value = params.get('q') ?? '';
+      let categoria = params.get('tema') ?? '';
+      if (!temaOpts.some((c) => (c.dataset.temaOpt ?? '') === categoria)) categoria = '';
+      let etiqueta = normalizarBusqueda(params.get('etiqueta') ?? '');
+      if (!tagOpts.some((t) => normalizarBusqueda(t.dataset.tagOpt ?? '') === etiqueta)) etiqueta = '';
+      const ordenParam = params.get('orden') ?? 'recientes';
+      let orden = ORDENES_VALIDOS.has(ordenParam) ? ordenParam : 'recientes';
+      ordenSel.value = orden;
+      let visibles = LOTE;
+
+      const abrirDrawer = () => {
+        if (!drawer || !abrirBtn) return;
+        clearTimeout(closeTimer);
+        drawer.hidden = false;
+        abrirBtn.setAttribute('aria-expanded', 'true');
+        requestAnimationFrame(() => drawer.classList.add('abierto'));
+        drawer.querySelector<HTMLElement>('.art-drawer-close')?.focus({ preventScroll: true });
+      };
+
+      const cerrarDrawer = (devolverFoco = true) => {
+        if (!drawer || !abrirBtn || drawer.hidden) return;
+        drawer.classList.remove('abierto');
+        abrirBtn.setAttribute('aria-expanded', 'false');
+        clearTimeout(closeTimer);
+        const fin = () => {
+          if (!drawer.classList.contains('abierto')) drawer.hidden = true;
+        };
+        if (reduce.matches) fin();
+        else closeTimer = window.setTimeout(fin, 220);
+        if (devolverFoco) abrirBtn.focus({ preventScroll: true });
+      };
+
+      const aplicar = () => {
+        const q = input.value.trim();
+        const coinciden = filtrarYOrdenarArticulos(items, { q, tema: categoria, etiqueta, orden });
+        const idsCoinciden = new Set(coinciden.map((x) => x.el));
+
+        // Reordena en el DOM para reflejar el orden elegido
+        const resto = items.filter((x) => !idsCoinciden.has(x.el));
+        for (const it of [...coinciden, ...resto]) {
+          grid.appendChild(it.el);
+          it.el.hidden = true;
+        }
+        coinciden.slice(0, visibles).forEach((it) => (it.el.hidden = false));
+
+        temaOpts.forEach((b) => b.classList.toggle('activo', (b.dataset.temaOpt ?? '') === categoria));
+        tagOpts.forEach((b) => b.classList.toggle('activo', normalizarBusqueda(b.dataset.tagOpt ?? '') === etiqueta));
+
+        const temaNombre = temaOpts.find((b) => (b.dataset.temaOpt ?? '') === categoria)?.dataset.temaNombre;
+        const tagNombre = tagOpts.find((b) => normalizarBusqueda(b.dataset.tagOpt ?? '') === etiqueta)?.dataset.tagNombre;
+        const partesFiltro = [categoria ? temaNombre : '', etiqueta ? `#${tagNombre}` : ''].filter(Boolean);
+
+        if (abrirBtn) abrirBtn.classList.toggle('activo', partesFiltro.length > 0);
+        if (filtroTxt) {
+          filtroTxt.textContent = partesFiltro.length ? `Filtrar · ${partesFiltro.join(' · ')}` : 'Filtrar';
+        }
+
+        const hayFiltros = Boolean(q || categoria || etiqueta || orden !== 'recientes');
+        limpiarBtns.forEach((b) => (b.hidden = !hayFiltros));
+        if (clearQ) clearQ.hidden = !input.value.length;
+
+        const resumen = `${coinciden.length} ${raiz.dataset.textoResultados ?? ''}`;
+        estado.textContent = resumen;
+        if (drawerEstado) drawerEstado.textContent = resumen;
+        vacio.hidden = coinciden.length > 0;
+        masCaja.hidden = coinciden.length <= visibles;
+
+        const qs = serializarConsultaArticulos({ q, tema: categoria, etiqueta, orden });
+        history.replaceState(null, '', qs ? `${qs}` : location.pathname);
+      };
+
+      input.addEventListener('input', () => { visibles = LOTE; aplicar(); });
+      clearQ?.addEventListener('click', () => {
+        input.value = '';
+        visibles = LOTE;
+        aplicar();
+        input.focus();
+      });
+      ordenSel.addEventListener('change', () => {
+        orden = ORDENES_VALIDOS.has(ordenSel.value) ? ordenSel.value : 'recientes';
+        visibles = LOTE;
+        aplicar();
+      });
+      masBtn.addEventListener('click', () => { visibles += LOTE; aplicar(); });
+
+      abrirBtn?.addEventListener('click', abrirDrawer);
+      cerrarBtns.forEach((b) => b.addEventListener('click', () => cerrarDrawer(true)));
+
+      temaOpts.forEach((b) => {
+        b.addEventListener('click', () => {
+          categoria = b.dataset.temaOpt ?? '';
+          visibles = LOTE;
+          aplicar();
+          cerrarDrawer(true);
+        });
+      });
+      tagOpts.forEach((b) => {
+        b.addEventListener('click', () => {
+          const elegido = normalizarBusqueda(b.dataset.tagOpt ?? '');
+          etiqueta = etiqueta === elegido ? '' : elegido;
+          visibles = LOTE;
+          aplicar();
+          cerrarDrawer(true);
+        });
+      });
+
+      limpiarBtns.forEach((b) => {
+        b.addEventListener('click', () => {
+          input.value = '';
+          categoria = '';
+          etiqueta = '';
+          orden = 'recientes';
+          ordenSel.value = 'recientes';
+          visibles = LOTE;
+          aplicar();
+          cerrarDrawer(false);
+        });
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && drawer && !drawer.hidden) {
+          e.preventDefault();
+          e.stopPropagation();
+          cerrarDrawer(true);
+        }
+      });
+
+      aplicar();
+    }
+  </script>
+</Base>

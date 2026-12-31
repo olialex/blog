@@ -1,0 +1,293 @@
+---
+import Base from '../../layouts/Base.astro';
+import Icono from '../../components/Icono.astro';
+import { sitio } from '../../../sitio.js';
+import { categoriaInfo, esComic, formatoFecha, getPosts, portadaDe, ruta, urlPost } from '../../lib/utils.js';
+
+const posts = await getPosts();
+const feedPath = ruta('/rss.xml');
+const feedAbs = Astro.site ? new URL(feedPath, Astro.site).href : feedPath;
+const imagenesRss = posts.map((p) => portadaDe(p)).filter(Boolean);
+---
+
+<Base
+  titulo="RSS"
+  descripcion={`Canal RSS de ${sitio.nombre} para seguir artículos y capítulos nuevos sin correo ni algoritmos.`}
+  imagenesCandidatas={imagenesRss}
+>
+  <section class="seccion rss-pagina">
+    <header class="rss-hero">
+      <p class="rss-eyebrow">Suscripción abierta</p>
+      <h1 class="rss-titulo">Canal RSS de {sitio.nombre}</h1>
+      <p class="rss-desc">
+        El RSS es un archivo automático que avisa a tu app lectora cada vez que publico un artículo o capítulo nuevo, sin correos ni algoritmos.
+      </p>
+
+      <ol class="rss-pasos">
+        <li>
+          <strong>1. Elige un lector RSS popular</strong>
+          Feedly o Inoreader (Android, iPhone y Web) · NewsBlur (multiplataforma y open source) · NetNewsWire (iPhone y Mac).
+        </li>
+        <li>
+          <strong>2. Copia este enlace del canal</strong>
+          Pégalo en la opción «Agregar fuente / Add feed» dentro de tu lector.
+        </li>
+        <li>
+          <strong>3. Listo:</strong>
+          Cada artículo o capítulo nuevo aparecerá automáticamente apenas publiques en tu sitio.
+        </li>
+      </ol>
+
+      <div class="rss-url-caja">
+        <code class="rss-url-texto" data-rss-url={feedPath} data-rss-prod={feedAbs}>{feedAbs}</code>
+        <button class="rss-btn-copiar" type="button" data-copiar-rss>
+          <Icono nombre="copiar" tamano={15} />
+          <span>Copiar enlace RSS</span>
+        </button>
+        <a class="rss-btn-xml" href={feedPath}>Ver XML directo</a>
+      </div>
+      <p class="rss-estado" data-rss-estado role="status" aria-live="polite"></p>
+      <p class="rss-nota" data-rss-nota hidden></p>
+    </header>
+
+    <div class="rss-lista-head">
+      <h2 class="rss-lista-titulo">Últimas entradas en el canal</h2>
+      <span class="rss-lista-total">{posts.length} publicaciones</span>
+    </div>
+
+    <ul class="rss-lista">
+      {
+        posts.slice(0, 12).map((p) => {
+          const cat = categoriaInfo(p.data.categoria);
+          const comic = esComic(p);
+          return (
+            <li class="rss-item" style={`--acento:var(--c-${cat.color})`}>
+              <a href={urlPost(p)}>
+                <span class="rss-item-meta">
+                  <span class="rss-item-dot" aria-hidden="true"></span>
+                  <span>{cat.nombre}</span>
+                  {comic && <span>· Comic</span>}
+                  <span>· {formatoFecha(p.data.fecha)}</span>
+                </span>
+                <strong>{comic && p.data.comic?.serie ? `${p.data.comic.serie} — ${p.data.titulo}` : p.data.titulo}</strong>
+                {p.data.descripcion && <p>{p.data.descripcion}</p>}
+              </a>
+            </li>
+          );
+        })
+      }
+    </ul>
+  </section>
+</Base>
+
+<style>
+  .rss-pagina {
+    margin-top: 28px;
+  }
+  .rss-hero {
+    background: var(--card);
+    border: 1px solid var(--borde);
+    border-top: 3px solid var(--c-naranja);
+    border-radius: var(--r-lg);
+    padding: 28px;
+    box-shadow: var(--sombra);
+    margin-bottom: 30px;
+  }
+  .rss-eyebrow {
+    font-family: var(--font-hand);
+    font-size: 1.45rem;
+    color: var(--muted);
+    line-height: 1.1;
+  }
+  .rss-titulo {
+    font-size: clamp(1.55rem, 3vw, 2.1rem);
+    font-weight: 800;
+    margin: 4px 0 10px;
+  }
+  .rss-desc {
+    color: var(--muted);
+    max-width: 62ch;
+    margin-bottom: 18px;
+  }
+  .rss-pasos {
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .rss-pasos li {
+    background: var(--bg);
+    border: 1px solid var(--borde);
+    border-radius: var(--r-sm);
+    padding: 12px 14px;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .rss-pasos strong {
+    display: block;
+    color: var(--ink);
+    margin-bottom: 3px;
+  }
+  .rss-url-caja {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .rss-url-texto {
+    flex: 1 1 260px;
+    min-width: 0;
+    padding: 10px 14px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--borde);
+    background: var(--bg);
+    font-size: 0.85rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rss-btn-copiar {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 16px;
+    border-radius: var(--r-sm);
+    border: 1px solid color-mix(in srgb, var(--line) 16%, transparent);
+    background: var(--c-amarillo);
+    color: var(--t-amarillo, #121212);
+    font-weight: 800;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: transform 0.15s ease, filter 0.15s ease;
+  }
+  .rss-btn-copiar:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.04);
+  }
+  .rss-btn-xml {
+    display: inline-flex;
+    align-items: center;
+    padding: 10px 14px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--borde-h);
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 0.82rem;
+  }
+  .rss-estado {
+    margin-top: 8px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--muted);
+    min-height: 1.2em;
+  }
+  .rss-nota {
+    margin-top: 6px;
+    padding: 10px 14px;
+    border-radius: var(--r-sm);
+    border: 1px solid color-mix(in srgb, var(--c-naranja) 45%, transparent);
+    background: color-mix(in srgb, var(--c-naranja) 10%, var(--bg));
+    font-size: 0.83rem;
+    color: var(--ink);
+  }
+  .rss-lista-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .rss-lista-titulo {
+    font-size: 1.15rem;
+    font-weight: 800;
+  }
+  .rss-lista-total {
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+  .rss-lista {
+    list-style: none;
+    display: grid;
+    gap: 12px;
+  }
+  .rss-item {
+    background: var(--card);
+    border: 1px solid var(--borde);
+    border-radius: var(--r-md);
+    transition: border-color 0.16s ease, transform 0.16s ease;
+  }
+  .rss-item:hover {
+    transform: translateY(-1px);
+    border-color: var(--borde-h);
+  }
+  .rss-item a {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px 18px;
+    text-decoration: none;
+  }
+  .rss-item-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+  .rss-item-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--acento, var(--c-amarillo));
+  }
+  .rss-item strong {
+    font-size: 1.04rem;
+    color: var(--ink);
+  }
+  .rss-item p {
+    font-size: 0.86rem;
+    color: var(--muted);
+  }
+  @media (max-width: 760px) {
+    .rss-hero {
+      padding: 20px 18px;
+    }
+    .rss-pasos {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script>
+  const btn = document.querySelector<HTMLButtonElement>('[data-copiar-rss]');
+  const code = document.querySelector<HTMLElement>('[data-rss-url]');
+  const estado = document.querySelector<HTMLElement>('[data-rss-estado]');
+  const nota = document.querySelector<HTMLElement>('[data-rss-nota]');
+  if (btn && code && estado) {
+    const path = code.dataset.rssUrl || '/rss.xml';
+    const prodUrl = code.dataset.rssProd || path;
+    const host = window.location.hostname;
+    const esPrivada = host.startsWith('ais-dev-') || host === 'localhost' || host === '127.0.0.1';
+    const urlMostrar = esPrivada ? prodUrl : `${window.location.origin}${path}`;
+    code.textContent = urlMostrar;
+    if (esPrivada && nota) {
+      nota.hidden = false;
+      nota.textContent = `Estás en una vista previa privada (${host}): los lectores externos como Feedly o Inoreader necesitan tu URL pública final (${prodUrl}) una vez publicada.`;
+    }
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(urlMostrar);
+        estado.textContent = '¡Enlace RSS copiado! Pégalo en tu lector favorito.';
+      } catch {
+        estado.textContent = `Copia este enlace: ${urlMostrar}`;
+      }
+    });
+  }
+</script>

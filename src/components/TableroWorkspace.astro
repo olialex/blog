@@ -1,0 +1,514 @@
+---
+// Espacio de trabajo estilo tldraw en pantalla completa (100dvh) para tableros Obsidian (.canvas).
+// Incluye panel lateral desplegable con todos los tableros, navegación del sitio y regreso al inicio.
+import Base from '../layouts/Base.astro';
+import Icono from './Icono.astro';
+import VisorGaleria from './VisorGaleria.astro';
+import '../styles/tableros.css';
+import { sitio } from '../../sitio.js';
+import { filtrarEnlacesActivos } from '../lib/modulos.js';
+import { calcularCurvaEdge } from '../lib/canvas.js';
+import { md } from '../lib/md.js';
+import { ruta } from '../lib/utils.js';
+
+const { tablero = null, tableros = [] } = Astro.props;
+const cfg = sitio.tableros ?? {};
+
+// Enlaces del sitio activos para navegar desde el panel lateral (excluye /tableros/ porque ya están arriba)
+const enlacesSitio = filtrarEnlacesActivos(sitio.navegacion, sitio).filter(
+  (item) => !item.url.startsWith('/tableros'),
+);
+const tieneInicio = enlacesSitio.some((item) => item.url === '/');
+const linksNavegacion = tieneInicio ? enlacesSitio : [{ texto: 'Inicio', url: '/', icono: 'inicio' }, ...enlacesSitio];
+
+const bounds = tablero?.bounds ?? { minX: 0, minY: 0, width: 1000, height: 600 };
+const { minX, minY, width, height } = bounds;
+const porId = new Map((tablero?.nodes ?? []).map((n) => [n.id, n]));
+
+const imagenesVisor = (tablero?.nodes ?? [])
+  .filter((n) => n.type === 'file' && n.fileKind === 'imagen' && n.media?.existe)
+  .map((n, idx) => ({
+    id: n.id,
+    t: n.file.split('/').pop() || n.file,
+    g: n.media.src,
+    m: n.media.src,
+    w: n.width || 1200,
+    h: n.height || 800,
+    ar: Number(((n.width || 1200) / Math.max(1, n.height || 800)).toFixed(4)),
+    idx,
+    tieneHistoria: false,
+    historiaHtml: '',
+    extras: [],
+  }));
+const mapaImagenIdx = new Map(imagenesVisor.map((it, idx) => [it.id, idx]));
+const tieneImagenes = imagenesVisor.length > 0;
+
+const edgesRender = (tablero?.edges ?? [])
+  .map((e) => {
+    const a = porId.get(e.fromNode);
+    const b = porId.get(e.toNode);
+    if (!a || !b) return null;
+    const curva = calcularCurvaEdge(a, e.fromSide, b, e.toSide, minX, minY);
+    return { ...e, ...curva };
+  })
+  .filter(Boolean);
+
+const estiloColor = (c, prop = 'nodo-c') =>
+  c ? `--${prop}:${c.claro};--${prop}-dark:${c.oscuro};` : '';
+
+const datosCliente = tablero
+  ? {
+      bounds: tablero.bounds,
+      edges: tablero.edges.map((e) => ({ id: e.id, fromNode: e.fromNode, toNode: e.toNode })),
+    }
+  : null;
+
+const paginaTitulo = tablero ? tablero.titulo : (cfg.titulo || 'Tableros');
+const paginaDesc = tablero?.descripcion || cfg.descripcion || `Tablero interactivo de Obsidian: ${paginaTitulo}`;
+const urlCanonica = tablero ? ruta(`/tableros/${tablero.slug}/`) : ruta('/tableros/');
+---
+
+<Base
+  titulo={paginaTitulo}
+  descripcion={paginaDesc}
+  fullscreen={true}
+  jsonLd={{
+    '@context': 'https://schema.org',
+    '@type': tablero ? 'WebPage' : 'CollectionPage',
+    name: paginaTitulo,
+    description: paginaDesc,
+    url: new URL(urlCanonica, Astro.site).href,
+    inLanguage: sitio.idioma,
+  }}
+>
+  <div class="tb-ws" data-tb-ws>
+    <!-- Lienzo a pantalla completa -->
+    <div
+      class="tb-stage-wrap tb-stage-full"
+      data-tb-stage
+      data-modo="mano"
+      aria-label={tablero ? `Visor de tablero ${tablero.titulo}` : 'Espacio de tableros'}
+    >
+      {tablero ? (
+        <div class="tb-camera" data-tb-camera>
+          <div
+            class="tb-world"
+            data-tb-world
+            style={`width:${width}px;height:${height}px;`}
+          >
+          <!-- Capa de conexiones SVG -->
+          <svg class="tb-edges" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+            <defs>
+              <marker id="tb-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse">
+                <path d="M 0 1 L 9 5 L 0 9 z" fill="context-stroke" />
+              </marker>
+            </defs>
+            {edgesRender.map((e) => (
+              <g class="tb-edge" data-tb-edge={e.id} style={estiloColor(e.color, 'edge-c')}>
+                <path
+                  class="tb-edge-path"
+                  d={e.d}
+                  marker-start={e.fromEnd === 'arrow' ? 'url(#tb-arrow)' : undefined}
+                  marker-end={e.toEnd === 'arrow' ? 'url(#tb-arrow)' : undefined}
+                />
+                {e.label && (
+                  <g transform={`translate(${e.midX.toFixed(1)}, ${e.midY.toFixed(1)})`}>
+                    <rect
+                      class="tb-edge-label-bg"
+                      x={-((e.label.length * 7.4 + 16) / 2)}
+                      y="-12"
+                      width={e.label.length * 7.4 + 16}
+                      height="24"
+                      rx="6"
+                    />
+                    <text class="tb-edge-label">{e.label}</text>
+                  </g>
+                )}
+              </g>
+            ))}
+          </svg>
+
+          <!-- Capa de grupos y nodos -->
+          {tablero.nodes.map((n) => {
+            const left = n.x - minX;
+            const top = n.y - minY;
+            const estiloPos = `left:${left}px;top:${top}px;width:${n.width}px;height:${n.height}px;${estiloColor(n.color)}`;
+
+            if (n.type === 'group') {
+              return (
+                <div class="tb-nodo es-grupo" data-tb-nodo={n.id} style={estiloPos}>
+                  {n.backgroundRes?.existe && (
+                    <img
+                      class="tb-grupo-bg"
+                      src={n.backgroundRes.src}
+                      alt=""
+                      style={`object-fit:${n.backgroundStyle === 'ratio' ? 'contain' : 'cover'}`}
+                      loading="lazy"
+                      referrerpolicy="no-referrer"
+                    />
+                  )}
+                  {n.label && <span class="tb-grupo-label">{n.label}</span>}
+                </div>
+              );
+            }
+
+            if (n.type === 'text') {
+              return (
+                <div class="tb-nodo" data-tb-nodo={n.id} style={estiloPos}>
+                  <div class="tb-nodo-texto" set:html={md(n.text)} />
+                </div>
+              );
+            }
+
+            if (n.type === 'file' && n.fileKind === 'imagen') {
+              return (
+                <div class="tb-nodo" data-tb-nodo={n.id} style={estiloPos}>
+                  {n.media?.existe ? (
+                    <button
+                      type="button"
+                      class="tb-nodo-img-btn"
+                      data-tb-foto-idx={mapaImagenIdx.get(n.id)}
+                      aria-label={`Ampliar imagen ${n.file}`}
+                    >
+                      <img src={n.media.src} alt={n.file} loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+                    </button>
+                  ) : (
+                    <div class="tb-faltante">
+                      <Icono nombre="imagen" tamano={22} />
+                      <span>Imagen no encontrada: {n.file}</span>
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
+            if (n.type === 'file' && n.fileKind === 'nota') {
+              return (
+                <div class="tb-nodo" data-tb-nodo={n.id} style={estiloPos}>
+                  {n.nota?.existe ? (
+                    <>
+                      <div class="tb-nota-head">
+                        <span>{n.nota.titulo}</span>
+                        {n.nota.enlace && <a href={n.nota.enlace}>Leer completo ↗</a>}
+                      </div>
+                      <div class="tb-nodo-texto" set:html={md(n.nota.contenido.slice(0, 1200))} />
+                    </>
+                  ) : (
+                    <div class="tb-faltante">
+                      <Icono nombre="libro" tamano={20} />
+                      <span>Nota no encontrada: {n.file}</span>
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
+            if (n.type === 'link') {
+              return (
+                <div class="tb-nodo" data-tb-nodo={n.id} style={estiloPos}>
+                  {n.youtube ? (
+                    <div class="tb-yt-box">
+                      <img src={n.youtube.miniatura} alt={n.url} loading="lazy" referrerpolicy="no-referrer" />
+                      <button
+                        type="button"
+                        class="tb-yt-play"
+                        data-tb-yt-play={n.youtube.embedUrl}
+                        data-tb-yt-titulo={n.url}
+                        aria-label="Reproducir video de YouTube"
+                      >
+                        <span><span aria-hidden="true">▶</span><span class="tb-yt-play-label"> Reproducir</span></span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div class="tb-link-card">
+                      <span class="tb-link-dominio">{n.dominio || 'Enlace externo'}</span>
+                      <a class="tb-link-url" href={n.url} target="_blank" rel="noopener noreferrer">
+                        {n.url}
+                      </a>
+                      <a class="tb-link-abrir" href={n.url} target="_blank" rel="noopener noreferrer">
+                        Abrir enlace ↗
+                      </a>
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
+            return (
+              <div class="tb-nodo" data-tb-nodo={n.id} style={estiloPos}>
+                <div class="tb-faltante">
+                  <span>Archivo adjunto: {n.file || 'desconocido'}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        </div>
+      ) : (
+        <div class="tb-ws-vacio">
+          <Icono nombre="tablero" tamano={36} />
+          <h1>{cfg.titulo || 'Tableros'}</h1>
+          <p>{cfg.vacio || 'Todavía no hay tableros publicados. Copia archivos .canvas de Obsidian en src/content/tableros/.'}</p>
+          <a class="tb-ws-vacio-btn" href={ruta('/')}>
+            <Icono nombre="inicio" tamano={15} />
+            <span>Volver al inicio</span>
+          </a>
+        </div>
+      )}
+
+      {tablero && (
+        <div class="tb-sel-frame" data-tb-sel-frame hidden aria-hidden="true">
+          <span class="tb-sel-handle" data-h="tl"></span>
+          <span class="tb-sel-handle" data-h="tr"></span>
+          <span class="tb-sel-handle" data-h="bl"></span>
+          <span class="tb-sel-handle" data-h="br"></span>
+        </div>
+      )}
+      {tablero && <div class="tb-marquee" data-tb-marquee hidden aria-hidden="true"></div>}
+      {tablero && <div class="tb-laser-cursor" data-tb-laser-cursor hidden aria-hidden="true"></div>}
+      {tablero && <canvas class="tb-laser" data-tb-laser aria-hidden="true"></canvas>}
+
+      <!-- Minimapa flotante (opcional) -->
+      {tablero && (
+        <div class="tb-minimap" data-tb-minimap hidden aria-hidden="true">
+          <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet">
+            {tablero.nodes.slice(0, 80).map((n) => (
+              <rect
+                x={(n.x - minX).toFixed(0)}
+                y={(n.y - minY).toFixed(0)}
+                width={n.width.toFixed(0)}
+                height={n.height.toFixed(0)}
+                rx="8"
+                fill={n.type === 'group' ? 'rgba(128,128,140,.14)' : 'var(--borde-h)'}
+              />
+            ))}
+            <rect
+              data-tb-minimap-rect
+              x="0"
+              y="0"
+              width={width}
+              height={height}
+              fill="color-mix(in srgb, var(--c-amarillo) 16%, transparent)"
+              stroke="var(--c-naranja)"
+              stroke-width={Math.max(8, Math.round(width / 120))}
+            />
+          </svg>
+        </div>
+      )}
+
+      <!-- Barra superior izquierda compacta (visible cuando el side panel está cerrado) -->
+      <div class="tb-float-tl" data-tb-float-tl>
+        <button
+          type="button"
+          class="tb-chip-btn"
+          data-tb-sidebar-toggle
+          aria-expanded="false"
+          aria-controls="tb-sidebar"
+          aria-label="Abrir panel de tableros"
+          title="Abrir panel de tableros (B)"
+        >
+          <Icono nombre="menu" tamano={16} />
+          <span class="tb-chip-label">{tablero ? tablero.titulo : (cfg.titulo || 'Tableros')}</span>
+        </button>
+        <a class="tb-chip-icon" href={ruta('/')} aria-label="Volver al inicio" title="Volver al inicio">
+          <Icono nombre="inicio" tamano={15} />
+        </a>
+      </div>
+
+      <!-- Barra superior derecha compacta -->
+      <div class="tb-float-tr">
+        {tablero && (
+          <button
+            type="button"
+            class="tb-float-icon-btn"
+            data-tb-minimapa-btn
+            aria-pressed="false"
+            aria-label="Mostrar u ocultar minimapa"
+            title="Mostrar u ocultar minimapa"
+          >
+            <Icono nombre="minimapa" tamano={16} />
+          </button>
+        )}
+        {sitio.tema.modoOscuro && (
+          <button
+            type="button"
+            class="tb-float-icon-btn"
+            data-tb-tema
+            aria-label="Cambiar entre modo claro y oscuro"
+            title="Cambiar tema"
+          >
+            <Icono nombre="contraste" tamano={16} />
+          </button>
+        )}
+        {tablero && (
+          <button
+            type="button"
+            class="tb-float-icon-btn"
+            data-tb-fs
+            aria-label="Pantalla completa"
+            title="Pantalla completa"
+          >
+            <Icono nombre="pantalla-completa" tamano={16} />
+          </button>
+        )}
+      </div>
+
+      <!-- Barra de herramientas inferior flotante (estilo tldraw) -->
+      {tablero && (
+        <div class="tb-toolbar" role="toolbar" aria-label="Herramientas del tablero">
+          <button type="button" class="tb-tool-btn" data-tb-modo="mano" aria-pressed="true" title="Mano: arrastrar tablero (H)">
+            <Icono nombre="mano" tamano={17} />
+            <span class="tb-tool-label">Mano</span>
+          </button>
+          <button type="button" class="tb-tool-btn" data-tb-modo="cursor" aria-pressed="false" title="Seleccionar y enfocar nodos (V)">
+            <Icono nombre="cursor" tamano={17} />
+            <span class="tb-tool-label">Seleccionar</span>
+          </button>
+          <button type="button" class="tb-tool-btn" data-tb-modo="laser" aria-pressed="false" title="Puntero láser: mantén y arrastra o pulsa (L)">
+            <Icono nombre="laser" tamano={17} />
+            <span class="tb-tool-label">Láser</span>
+          </button>
+
+          <span class="tb-tool-sep" aria-hidden="true"></span>
+
+          <button type="button" class="tb-tool-btn" data-tb-zoom-menos aria-label="Alejar (−)" title="Alejar (−)">−</button>
+          <button type="button" class="tb-zoom-val" data-tb-zoom-reset data-tb-zoom-val aria-label="Restablecer zoom al 100%" title="Restablecer al 100% (Ctrl+0)">100%</button>
+          <button type="button" class="tb-tool-btn" data-tb-zoom-mas aria-label="Acercar (+)" title="Acercar (+)">+</button>
+          <button type="button" class="tb-tool-btn" data-tb-fit aria-label="Encuadrar todo (F)" title="Encuadrar todo (F)">
+            <Icono nombre="encuadrar" tamano={16} />
+          </button>
+        </div>
+      )}
+    </div>
+
+    <!-- Fondo oscuro en móvil al abrir el panel -->
+    <div class="tb-scrim" data-tb-sidebar-scrim hidden></div>
+
+    <!-- Side panel flotante estilo tldraw -->
+    <aside id="tb-sidebar" class="tb-sidebar" data-tb-sidebar aria-label="Panel de tableros y navegación">
+      <div class="tb-sb-head">
+        <a class="tb-sb-brand" href={ruta('/')} title="Volver a la página principal">
+          <Icono nombre="flecha-izquierda" tamano={14} />
+          <span>{sitio.nombre}</span>
+        </a>
+        <button
+          type="button"
+          class="tb-sb-close"
+          data-tb-sidebar-cerrar
+          aria-label="Ocultar panel"
+          title="Ocultar panel (B)"
+        >
+          <Icono nombre="cerrar" tamano={15} />
+        </button>
+      </div>
+
+      {tablero && (
+        <div class="tb-sb-actual">
+          <h1 class="tb-sb-titulo">{tablero.titulo}</h1>
+          <p class="tb-sb-meta">
+            {tablero.resumen.totalNodos} nodos · {tablero.resumen.totalConexiones} conexiones
+            {tablero.resumen.totalGrupos > 0 ? ` · ${tablero.resumen.totalGrupos} ${tablero.resumen.totalGrupos === 1 ? 'grupo' : 'grupos'}` : ''}
+          </p>
+        </div>
+      )}
+
+      <div class="tb-sb-seccion">
+        <div class="tb-sb-sec-head">
+          <a class="tb-sb-todos-link" href={ruta('/tableros/')}>Tableros ↗</a>
+          <span class="tb-sb-count">{tableros.length}</span>
+        </div>
+
+        {tableros.length >= 4 && (
+          <input
+            type="search"
+            class="tb-sb-buscar"
+            placeholder="Filtrar tableros…"
+            aria-label="Filtrar tableros"
+            data-tb-buscar
+          />
+        )}
+
+        {tableros.length > 0 ? (
+          <ul class="tb-sb-lista" data-tb-lista>
+            {tableros.map((tb) => {
+              const esActivo = tablero?.slug === tb.slug;
+              const { minX: bX, minY: bY, width: bW, height: bH } = tb.bounds;
+              const strokeBase = Math.max(5, Math.round(bW / 120));
+              return (
+                <li data-tb-item={`${tb.titulo} ${tb.descripcion}`.toLowerCase()}>
+                  <a
+                    class:list={['tb-sb-board', { activo: esActivo }]}
+                    href={ruta(`/tableros/${tb.slug}/`)}
+                    aria-current={esActivo ? 'page' : undefined}
+                  >
+                    <span class="tb-sb-thumb" aria-hidden="true">
+                      <svg viewBox={`0 0 ${bW} ${bH}`} preserveAspectRatio="xMidYMid meet">
+                        {tb.nodes.slice(0, 40).map((n) => (
+                          <rect
+                            x={(n.x - bX).toFixed(0)}
+                            y={(n.y - bY).toFixed(0)}
+                            width={n.width.toFixed(0)}
+                            height={n.height.toFixed(0)}
+                            rx="10"
+                            fill={n.type === 'group' ? 'rgba(128,128,140,.18)' : 'var(--card)'}
+                            stroke={n.color ? n.color.claro : 'var(--borde-h)'}
+                            stroke-width={strokeBase}
+                          />
+                        ))}
+                      </svg>
+                    </span>
+                    <span class="tb-sb-board-info">
+                      <strong>{tb.titulo}</strong>
+                      <small>{tb.resumen.totalNodos} nodos · {tb.resumen.totalConexiones} conex.</small>
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p class="tb-sb-empty">Sin tableros todavía.</p>
+        )}
+      </div>
+
+      <nav class="tb-sb-nav" aria-label="Otras páginas del blog">
+        <div class="tb-sb-sec-head">
+          <span>Ir a</span>
+        </div>
+        <ul class="tb-sb-nav-lista">
+          {linksNavegacion.map((item) => (
+            <li>
+              <a class="tb-sb-nav-link" href={ruta(item.url)}>
+                {item.icono && <Icono nombre={item.icono} tamano={14} />}
+                <span>{item.texto}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <div class="tb-sb-foot">
+        <kbd>H</kbd> Mano · <kbd>V</kbd> Selec. · <kbd>L</kbd> Láser · <kbd>F</kbd> Encuadrar
+      </div>
+    </aside>
+  </div>
+
+  {tieneImagenes && <VisorGaleria slot="despues-footer" contexto="album" datos={imagenesVisor} textos={sitio.galeria} />}
+  {datosCliente && <script id="tb-datos" type="application/json" set:html={JSON.stringify(datosCliente).replace(/</g, '\\u003c')} />}
+</Base>
+
+<script>
+  import { iniciarVisorCanvas } from '../scripts/canvas-viewer.js';
+  iniciarVisorCanvas();
+
+  // Permite ampliar imágenes del tablero usando el visor universal de fotos
+  document.querySelectorAll<HTMLButtonElement>('[data-tb-foto-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const stage = document.querySelector<HTMLElement>('[data-tb-stage]');
+      if (stage?.dataset.modo !== 'cursor') return;
+      const index = Number(btn.dataset.tbFotoIdx);
+      if (!Number.isInteger(index)) return;
+      document.dispatchEvent(new CustomEvent('visor:abrir-indice', { detail: { index, trigger: btn } }));
+    });
+  });
+</script>

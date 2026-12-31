@@ -1,0 +1,42 @@
+---
+import Base from '../../layouts/Base.astro';
+import Cabecera from '../../components/Cabecera.astro';
+import { sitio } from '../../../sitio.js';
+import { getArticulos, contarCategorias, portadaDe, ruta } from '../../lib/utils.js';
+
+const articulos = await getArticulos();
+const categorias = contarCategorias(articulos);
+const t = sitio.textos;
+const imagenesCategorias = articulos.map((p) => portadaDe(p)).filter(Boolean);
+const jsonLdTemas = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: t.todosLosTemas,
+  description: `${t.temasSub} (${categorias.length} ${t.temasPlural})`,
+  url: new URL(ruta('/categorias/'), Astro.site).href,
+  inLanguage: sitio.idioma,
+};
+---
+
+<Base
+  titulo={t.todosLosTemas}
+  descripcion={`${t.temasSub} Explora ${categorias.length} temas publicados en ${sitio.nombre}.`}
+  imagenesCandidatas={imagenesCategorias}
+  jsonLd={jsonLdTemas}
+>
+  <div class="contenedor">
+    <Cabecera etiqueta={t.temasSub} titulo={t.todosLosTemas} />
+    <div class="temas-grid">
+      {
+        categorias.map((c) => (
+          <a class="tema-card cinta" href={ruta(`/categorias/${c.clave}/`)} style={`--acento:var(--c-${c.color})`}>
+            <span class="tema-emoji">{c.emoji}</span>
+            <strong>{c.nombre}</strong>
+            <small>{c.descripcion}</small>
+            <span class="contador">{c.total} {c.total === 1 ? (t.temaDeUno ?? t.temaDe) : t.temaDe}</span>
+          </a>
+        ))
+      }
+    </div>
+  </div>
+</Base>

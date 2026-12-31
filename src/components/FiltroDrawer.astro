@@ -1,0 +1,149 @@
+---
+import Icono from './Icono.astro';
+
+const {
+  id = 'gal-filtro-drawer',
+  titulo = 'Filtrar',
+  incluirFicha = false,
+  etiquetas = [],
+  totalTexto = '',
+} = Astro.props;
+---
+
+<div class="gal-drawer-wrap" data-gal-filtro-wrap={id}>
+  <button
+    type="button"
+    class="gal-drawer-trigger"
+    data-drawer-abrir
+    aria-haspopup="dialog"
+    aria-expanded="false"
+    aria-controls={id}
+  >
+    <Icono nombre="filtros" tamano={15} />
+    <span class="gal-drawer-trigger-txt" data-drawer-label>{titulo}</span>
+  </button>
+
+  <button type="button" class="gal-drawer-clear-inline" data-drawer-reset hidden>
+    Limpiar
+  </button>
+
+  <div class="gal-drawer" id={id} data-gal-drawer hidden role="dialog" aria-modal="true" aria-label={titulo}>
+    <div class="gal-drawer-backdrop" data-drawer-cerrar></div>
+    <aside class="gal-drawer-panel">
+      <header class="gal-drawer-head">
+        <h2 class="gal-drawer-title">{titulo}</h2>
+        <button type="button" class="gal-drawer-close" data-drawer-cerrar aria-label="Cerrar filtros">
+          <Icono nombre="cerrar" tamano={18} />
+        </button>
+      </header>
+
+      <div class="gal-drawer-body">
+        {incluirFicha && (
+          <div class="gal-drawer-sec">
+            <p class="gal-drawer-sec-title">Vista</p>
+            <div class="gal-drawer-list">
+              <button type="button" class="gal-drawer-opt activo" data-drawer-opt="" data-drawer-nombre="Todas">
+                <span>Todas</span>
+              </button>
+              <button type="button" class="gal-drawer-opt" data-drawer-opt="__ficha__" data-drawer-nombre="Con ficha">
+                <span>Con ficha e historia</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {etiquetas.length > 0 && (
+          <div class="gal-drawer-sec">
+            <p class="gal-drawer-sec-title">Etiquetas</p>
+            <div class="gal-drawer-list">
+              {!incluirFicha && (
+                <button type="button" class="gal-drawer-opt activo" data-drawer-opt="" data-drawer-nombre="Todos">
+                  <span>Todos</span>
+                </button>
+              )}
+              {etiquetas.map((t) => (
+                <button type="button" class="gal-drawer-opt" data-drawer-opt={t.toLowerCase()} data-drawer-nombre={t}>
+                  <span>{t}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <footer class="gal-drawer-foot">
+        <span class="gal-drawer-count" data-drawer-count>{totalTexto}</span>
+        <button type="button" class="gal-drawer-reset" data-drawer-reset hidden>
+          Restablecer
+        </button>
+      </footer>
+    </aside>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll('[data-gal-filtro-wrap]').forEach((wrap) => {
+    const trigger = wrap.querySelector('[data-drawer-abrir]');
+    const label = wrap.querySelector('[data-drawer-label]');
+    const drawer = wrap.querySelector('[data-gal-drawer]');
+    const closeBtns = wrap.querySelectorAll('[data-drawer-cerrar]');
+    const opts = Array.from(wrap.querySelectorAll('[data-drawer-opt]'));
+    const resetBtns = Array.from(wrap.querySelectorAll('[data-drawer-reset]'));
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    let closeTimer = 0;
+
+    if (!trigger || !drawer) return;
+
+    const abrir = () => {
+      clearTimeout(closeTimer);
+      drawer.hidden = false;
+      trigger.setAttribute('aria-expanded', 'true');
+      requestAnimationFrame(() => drawer.classList.add('abierto'));
+      wrap.querySelector('.gal-drawer-close')?.focus({ preventScroll: true });
+    };
+
+    const cerrar = (devolverFoco = true) => {
+      drawer.classList.remove('abierto');
+      trigger.setAttribute('aria-expanded', 'false');
+      clearTimeout(closeTimer);
+      const finalizar = () => {
+        if (!drawer.classList.contains('abierto')) drawer.hidden = true;
+      };
+      if (reduce.matches) finalizar();
+      else closeTimer = setTimeout(finalizar, 220);
+      if (devolverFoco) trigger.focus({ preventScroll: true });
+    };
+
+    const aplicar = (valor, nombre) => {
+      opts.forEach((o) => o.classList.toggle('activo', (o.dataset.drawerOpt || '') === valor));
+      trigger.classList.toggle('activo', Boolean(valor));
+      if (label) {
+        if (!valor) label.textContent = 'Filtrar';
+        else if (valor === '__ficha__') label.textContent = 'Filtrar · Con ficha';
+        else label.textContent = `Filtrar · ${nombre || valor}`;
+      }
+      resetBtns.forEach((b) => (b.hidden = !valor));
+      wrap.dispatchEvent(new CustomEvent('gal:filtro', { bubbles: true, detail: { valor, nombre } }));
+      if (!drawer.hidden) cerrar(true);
+    };
+
+    trigger.addEventListener('click', abrir);
+    closeBtns.forEach((b) => b.addEventListener('click', () => cerrar(true)));
+    opts.forEach((o) =>
+      o.addEventListener('click', () => aplicar(o.dataset.drawerOpt || '', o.dataset.drawerNombre || '')),
+    );
+    resetBtns.forEach((b) => b.addEventListener('click', () => aplicar('', '')));
+
+    drawer.addEventListener('click', (e) => {
+      if (e.target === drawer) cerrar(true);
+    });
+
+    addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !drawer.hidden && drawer.classList.contains('abierto')) {
+        e.preventDefault();
+        e.stopPropagation();
+        cerrar(true);
+      }
+    });
+  });
+</script>

@@ -1,0 +1,85 @@
+---
+import { formatoFecha, ruta, urlPost } from '../lib/utils.js';
+import {
+  etiquetaConteoCapitulos,
+  etiquetaModoLectura,
+  resumenSerie,
+  resumenUltimoCapitulo,
+} from '../lib/webcomics-vista.js';
+import Foto from './Foto.astro';
+import Icono from './Icono.astro';
+import { sitio } from '../../sitio.js';
+
+// Tarjeta compacta para una SERIE de webcomic en la portada
+const { serie, unica = false } = Astro.props;
+const t = sitio.textos;
+const primero = serie.capitulos[0];
+const ultimo = serie.ultimo ?? serie.capitulos[serie.capitulos.length - 1];
+const fecha = ultimo?.data?.fecha ? formatoFecha(ultimo.data.fecha) : '';
+const serieHref = ruta(`/webcomics/${serie.slug}/`);
+const primerHref = primero ? urlPost(primero) : serieHref;
+const ultimoHref = ultimo ? urlPost(ultimo) : serieHref;
+const descripcion = primero?.data?.descripcion ?? '';
+const formato = etiquetaModoLectura(primero?.data?.comic);
+const conteo = etiquetaConteoCapitulos(serie.capitulos.length, t);
+const meta = unica
+  ? [resumenSerie(serie, fecha, t), formato].filter(Boolean).join(' · ')
+  : [conteo, formato].filter(Boolean).join(' · ');
+const ultimoTexto = resumenUltimoCapitulo(ultimo, t);
+---
+
+<article class:list={['serie-card', { 'serie-card-unica': unica }]} style="--acento:var(--c-morado)">
+  <a
+    class="serie-card-media"
+    href={serieHref}
+    aria-label={serie.nombre}
+  >
+    {
+      serie.portada ? (
+        <Foto
+          class="serie-card-img"
+          src={serie.portada}
+          alt={serie.nombre}
+          widths={[220, 360, 500]}
+          sizes="120px"
+          loading="lazy"
+          decoding="async"
+        />
+      ) : (
+        <span class="serie-card-fondo" aria-hidden="true">🎞️</span>
+      )
+    }
+  </a>
+
+  <div class="serie-card-body">
+    <div class="serie-card-info">
+      <p class="serie-card-meta">{meta}</p>
+
+      <h3 class="serie-card-titulo">
+        <a href={serieHref}>{serie.nombre}</a>
+      </h3>
+
+      {descripcion && <p class="serie-card-desc">{descripcion}</p>}
+
+      {
+        ultimoTexto && (
+          <a class="serie-card-ultimo" href={ultimoHref}>
+            <span class="serie-card-ultimo-label">{t.ultimoCap}:</span>
+            <span class="serie-card-ultimo-val">{ultimoTexto}</span>
+          </a>
+        )
+      }
+    </div>
+
+    <div class="serie-card-acciones">
+      <a class="serie-card-cta" href={primerHref}>
+        <span class="serie-card-tri" aria-hidden="true"></span>
+        <span>{t.empezarLeer}</span>
+      </a>
+      <a class="serie-card-link" href={serieHref} aria-label={`${t.verSerie ?? 'Ver serie'}: ${serie.nombre}`}>
+        <span>{t.verSerie ?? 'VER SERIE'}</span>
+        <Icono nombre="flecha-derecha" tamano={13} />
+      </a>
+    </div>
+  </div>
+</article>

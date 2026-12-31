@@ -1,0 +1,86 @@
+---
+import Base from '../layouts/Base.astro';
+import Cabecera from './Cabecera.astro';
+import Icono from './Icono.astro';
+import '../styles/tableros.css';
+import { sitio } from '../../sitio.js';
+import { listarTablerosFs } from '../lib/canvas-fs.js';
+import { formatoFecha, ruta } from '../lib/utils.js';
+
+const cfg = sitio.tableros ?? {};
+const tableros = listarTablerosFs({ basePath: sitio.base || '' });
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: cfg.titulo || 'Tableros',
+  description: cfg.descripcion || sitio.descripcion,
+  url: new URL(ruta('/tableros/'), Astro.site).href,
+  inLanguage: sitio.idioma,
+};
+---
+
+<Base
+  titulo={cfg.titulo || 'Tableros'}
+  descripcion={cfg.descripcion || sitio.descripcion}
+  jsonLd={jsonLd}
+>
+  <section class="tb-indice">
+    <Cabecera
+      etiqueta={cfg.etiqueta || 'Mapas visuales'}
+      titulo={cfg.titulo || 'Tableros'}
+      descripcion={cfg.descripcion || 'Elige un tablero de Obsidian Canvas para explorarlo en pantalla completa.'}
+      color="azul"
+      icono={cfg.icono || 'tablero'}
+    />
+
+    {tableros.length > 0 ? (
+      <div class="tb-grid">
+        {tableros.map((tb) => {
+          const { minX, minY, width, height } = tb.bounds;
+          const strokeBase = Math.max(4, Math.round(width / 170));
+          const fechaObj = new Date(`${tb.fecha}T12:00:00Z`);
+          const fechaTxt = Number.isNaN(fechaObj.getTime()) ? tb.fecha : formatoFecha(fechaObj);
+          return (
+            <article class="tb-card">
+              <a class="tb-card-enlace" href={ruta(`/tableros/${tb.slug}/`)}>
+                <div class="tb-card-preview" aria-hidden="true">
+                  <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet">
+                    {tb.nodes.slice(0, 60).map((n) => (
+                      <rect
+                        x={(n.x - minX).toFixed(0)}
+                        y={(n.y - minY).toFixed(0)}
+                        width={n.width.toFixed(0)}
+                        height={n.height.toFixed(0)}
+                        rx="10"
+                        fill={n.type === 'group' ? 'rgba(128,128,140,.14)' : 'var(--card)'}
+                        stroke={n.color ? n.color.claro : 'var(--borde-h)'}
+                        stroke-width={n.type === 'group' ? strokeBase * 0.8 : strokeBase}
+                        stroke-dasharray={n.type === 'group' ? `${strokeBase * 3} ${strokeBase * 2}` : undefined}
+                      />
+                    ))}
+                  </svg>
+                </div>
+                <div class="tb-card-body">
+                  <h2 class="tb-card-titulo">{tb.titulo}</h2>
+                  {tb.descripcion && <p class="tb-card-desc">{tb.descripcion}</p>}
+                  <p class="tb-card-meta">
+                    {tb.resumen.totalNodos} nodos · {tb.resumen.totalConexiones} conexiones · {fechaTxt}
+                  </p>
+                </div>
+              </a>
+              <div class="tb-card-pie">
+                <a class="tb-card-abrir" href={ruta(`/tableros/${tb.slug}/`)} aria-label={`Abrir ${tb.titulo} en pantalla completa`}>
+                  <span class="tb-card-abrir-texto">Abrir en pantalla completa</span>
+                  <Icono nombre="pantalla-completa" tamano={14} />
+                </a>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    ) : (
+      <p class="vacio">{cfg.vacio || 'Todavía no hay tableros publicados.'}</p>
+    )}
+  </section>
+</Base>
+

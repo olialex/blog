@@ -1,0 +1,6 @@
+{
+  "name": "Mi Cuaderno Digital",
+  "description": "Un rincón tranquilo de internet donde escribo sobre ideas, aprendizaje, proyectos y vida diaria.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

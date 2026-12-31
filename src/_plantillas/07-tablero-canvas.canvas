@@ -1,0 +1,43 @@
+{
+  "nodes": [
+    {
+      "id": "grupo-1",
+      "type": "group",
+      "x": -40,
+      "y": -40,
+      "width": 720,
+      "height": 340,
+      "label": "Idea principal",
+      "color": "3"
+    },
+    {
+      "id": "nota-1",
+      "type": "text",
+      "x": 0,
+      "y": 20,
+      "width": 260,
+      "height": 180,
+      "text": "# Título de tu tablero\n\nReemplaza este texto y añade tus notas, imágenes (`img/tu-foto.webp`) o enlaces."
+    },
+    {
+      "id": "enlace-1",
+      "type": "link",
+      "x": 360,
+      "y": 40,
+      "width": 260,
+      "height": 120,
+      "url": "https://obsidian.md/"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-1",
+      "fromNode": "nota-1",
+      "fromSide": "right",
+      "toNode": "enlace-1",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "referencia"
+    }
+  ]
+}

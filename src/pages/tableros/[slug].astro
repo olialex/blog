@@ -1,0 +1,19 @@
+---
+import TableroWorkspace from '../../components/TableroWorkspace.astro';
+import { sitio } from '../../../sitio.js';
+import { moduloActivo } from '../../lib/modulos.js';
+import { listarTablerosFs } from '../../lib/canvas-fs.js';
+
+export function getStaticPaths() {
+  if (!moduloActivo(sitio, 'tableros')) return [];
+  const lista = listarTablerosFs({ basePath: sitio.base || '' });
+  return lista.map((tablero) => ({
+    params: { slug: tablero.slug },
+    props: { tablero, tableros: lista },
+  }));
+}
+
+const { tablero, tableros } = Astro.props;
+---
+
+<TableroWorkspace tablero={tablero} tableros={tableros} />

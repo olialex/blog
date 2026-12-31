@@ -1,0 +1,32 @@
+---
+// Ruta dinámica que solo genera páginas para los módulos ACTIVOS en sitio.js.
+// Cuando un módulo tiene activo: false, NO se genera HTML ni aparece en sitemap.
+import { sitio } from '../../sitio.js';
+import { moduloActivo } from '../lib/modulos.js';
+import GaleriaVista from '../components/secciones/GaleriaVista.astro';
+import GarabatosVista from '../components/secciones/GarabatosVista.astro';
+import VideosVista from '../components/secciones/VideosVista.astro';
+import WebcomicsVista from '../components/secciones/WebcomicsVista.astro';
+import TablerosVista from '../components/TablerosVista.astro';
+
+export function getStaticPaths() {
+  const mapa = [
+    { seccion: 'galeria', clave: 'galeria' },
+    { seccion: 'garabatos', clave: 'garabatos' },
+    { seccion: 'webcomics', clave: 'webcomics' },
+    { seccion: 'videos', clave: 'youtube' },
+    { seccion: 'tableros', clave: 'tableros' },
+  ];
+  return mapa
+    .filter((m) => moduloActivo(sitio, m.clave))
+    .map((m) => ({ params: { seccion: m.seccion }, props: { seccion: m.seccion } }));
+}
+
+const { seccion } = Astro.props;
+---
+
+{seccion === 'galeria' && <GaleriaVista />}
+{seccion === 'garabatos' && <GarabatosVista />}
+{seccion === 'webcomics' && <WebcomicsVista />}
+{seccion === 'videos' && <VideosVista />}
+{seccion === 'tableros' && <TablerosVista />}

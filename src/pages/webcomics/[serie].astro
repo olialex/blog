@@ -1,0 +1,284 @@
+---
+import '../../styles/webcomics-desktop.css';
+import Base from '../../layouts/Base.astro';
+import CarruselMovil from '../../components/CarruselMovil.astro';
+import Foto from '../../components/Foto.astro';
+import Icono from '../../components/Icono.astro';
+import { sitio } from '../../../sitio.js';
+import { getPosts, seriesDe, urlPost, portadaDe, formatoFecha, ruta } from '../../lib/utils.js';
+import { moduloActivo } from '../../lib/modulos.js';
+import {
+  etiquetaConteoCapitulos,
+  etiquetaModoLectura,
+  etiquetaUltimoCapitulo,
+  extraerVistaPaginas,
+  normalizarModoFiltro,
+  resumenSerie,
+} from '../../lib/webcomics-vista.js';
+
+export async function getStaticPaths() {
+  if (!moduloActivo(sitio, 'webcomics')) return [];
+  const series = seriesDe(await getPosts());
+  return series.map((s) => ({ params: { serie: s.slug }, props: { datos: s } }));
+}
+
+const { datos } = Astro.props;
+const t = sitio.textos;
+const w = sitio.webcomics;
+const primero = datos.capitulos[0];
+const ultimo = datos.ultimo;
+const n = datos.capitulos.length;
+const colores = ['morado', 'azul', 'naranja', 'rosa', 'verde', 'amarillo'];
+
+const etiquetaSerie = etiquetaConteoCapitulos(n, t);
+const textoUltimo = etiquetaUltimoCapitulo(ultimo, t);
+const fechaUltimo = formatoFecha(ultimo.data.fecha);
+const metaSerie = resumenSerie(datos, fechaUltimo, t);
+const formatoSerie = etiquetaModoLectura(primero.data.comic);
+
+const modosUnicos = new Set(datos.capitulos.map((c) => normalizarModoFiltro(c.data.comic)));
+const mostrarFiltros = modosUnicos.size > 1;
+
+const paginasAbanico = [];
+for (const cap of datos.capitulos) {
+  for (const p of extraerVistaPaginas(cap, 2)) {
+    if (p !== datos.portada && !paginasAbanico.includes(p)) paginasAbanico.push(p);
+    if (paginasAbanico.length >= 2) break;
+  }
+  if (paginasAbanico.length >= 2) break;
+}
+
+const items = datos.capitulos.map((c, i) => {
+  const numCap = c.data.comic.capitulo ? `${t.capitulo} ${c.data.comic.capitulo}` : '';
+  const fecha = formatoFecha(c.data.fecha);
+  return {
+    titulo: c.data.titulo,
+    meta: numCap ? `${numCap} · ${fecha}` : fecha,
+    imagen: portadaDe(c) || datos.portada,
+    alt: c.data.portadaAlt || c.data.titulo,
+    href: urlPost(c),
+    color: colores[i % colores.length],
+  };
+});
+const imagenesSerie = [datos.portada, ...datos.capitulos.map((c) => portadaDe(c))].filter(Boolean);
+const jsonLdSerie = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: datos.nombre,
+  description: primero.data.descripcion || w.descripcion,
+  url: new URL(ruta(`/webcomics/${datos.slug}/`), Astro.site).href,
+  inLanguage: sitio.idioma,
+};
+---
+
+<Base
+  titulo={datos.nombre}
+  descripcion={primero.data.descripcion || w.descripcion}
+  imagen={datos.portada}
+  imagenesCandidatas={imagenesSerie}
+  imagenAlt={datos.nombre}
+  jsonLd={jsonLdSerie}
+>
+  <!-- ===== MÓVIL (<= 700px): carrusel con portadas flotantes ===== -->
+  <CarruselMovil
+    etiqueta={etiquetaSerie}
+    titulo={datos.nombre}
+    descripcion={primero.data.descripcion}
+    emoji={w.emoji}
+    color="morado"
+    items={items}
+    boton={t.leerCapitulo ?? 'LEER CAPÍTULO'}
+    vacio={w.vacio}
+  />
+
+  <!-- ===== ESCRITORIO (> 700px): escaparate flotante y capítulos ===== -->
+  <div class="contenedor wc-escritorio">
+    <a class="wc-crumb" href={ruta('/webcomics/')}>
+      <Icono nombre="flecha-izquierda" tamano={15} />
+      <span>{w.titulo}</span>
+    </a>
+
+    <section class="wc-showcase" aria-label={datos.nombre} data-wc-showcase>
+      <div class="wc-backdrops" aria-hidden="true">
+        <div class="wc-backdrop activa" style="--slide-accent:var(--c-morado)" data-wc-backdrop>
+          {datos.portada && (
+            <img class="wc-backdrop-img" src={datos.portada} alt="" loading="eager" decoding="async" />
+          )}
+          <div class="wc-backdrop-aura"></div>
+        </div>
+      </div>
+      <div class="wc-showcase-scrim" aria-hidden="true"></div>
+
+      <div class="wc-slides-track">
+        <article class="wc-slide activa" style="--slide-accent:var(--c-morado);--slide-accent-ink:var(--t-morado, #121212)" data-wc-slide data-color="morado">
+          <div class="wc-slide-info">
+            <p class="wc-slide-kicker">{metaSerie}</p>
+            <h1 class="wc-slide-title">{datos.nombre}</h1>
+            {primero.data.descripcion && <p class="wc-slide-desc">{primero.data.descripcion}</p>}
+
+            <div class="wc-slide-specs">
+              <div class="wc-spec">
+                <span class="wc-spec-label">{t.lectura ?? 'Formato'}</span>
+                <span class="wc-spec-val">{formatoSerie}</span>
+              </div>
+              <div class="wc-spec">
+                <span class="wc-spec-label">{t.verCapitulos ?? 'Capítulos'}</span>
+                <span class="wc-spec-val">{etiquetaSerie}</span>
+              </div>
+              {n > 1 && (
+                <div class="wc-spec">
+                  <span class="wc-spec-label">{t.ultimoCap}</span>
+                  <span class="wc-spec-val">{textoUltimo}</span>
+                </div>
+              )}
+            </div>
+
+            <div class="wc-slide-actions">
+              <a class="wc-cta-primary" href={urlPost(primero)}>
+                <span class="wc-play-tri" aria-hidden="true"></span>
+                <span>{t.empezarLeer}</span>
+              </a>
+              {n > 1 && (
+                <a class="wc-cta-secondary" href={urlPost(ultimo)}>
+                  <span>{t.ultimoCap}: {textoUltimo}</span>
+                  <Icono nombre="flecha-derecha" tamano={15} />
+                </a>
+              )}
+            </div>
+          </div>
+
+          <div class="wc-slide-visual">
+            <div class="wc-cover-stack" data-wc-tilt>
+              {paginasAbanico[0] && (
+                <div class="wc-stack-card wc-stack-back-1" aria-hidden="true">
+                  <img src={paginasAbanico[0]} alt="" loading="eager" decoding="async" />
+                </div>
+              )}
+              {paginasAbanico[1] && (
+                <div class="wc-stack-card wc-stack-back-2" aria-hidden="true">
+                  <img src={paginasAbanico[1]} alt="" loading="eager" decoding="async" />
+                </div>
+              )}
+              <a class="wc-stack-main" href={urlPost(primero)} aria-label={`${t.empezarLeer}: ${datos.nombre}`}>
+                {datos.portada ? (
+                  <Foto
+                    src={datos.portada}
+                    alt={datos.nombre}
+                    widths={[360, 640]}
+                    sizes="288px"
+                    loading="eager"
+                    decoding="async"
+                  />
+                ) : (
+                  <span class="wc-stack-fallback" aria-hidden="true">{w.emoji || '💬'}</span>
+                )}
+              </a>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="wc-deck-section" aria-label={t.verCapitulos} data-wc-deck>
+      <div class="wc-deck-head">
+        <div class="wc-deck-title-group">
+          <h2 class="wc-deck-title">{t.verCapitulos}</h2>
+          <span
+            class="wc-deck-count"
+            data-wc-deck-count
+            data-sing={(t.capitulo ?? 'capítulo').toLowerCase()}
+            data-plur={t.capitulos ?? 'capítulos'}
+          >
+            {etiquetaSerie}
+          </span>
+        </div>
+
+        {mostrarFiltros && (
+          <div class="wc-deck-tools">
+            <div class="wc-filter-bar" role="group" aria-label="Filtrar por formato de lectura">
+              <button type="button" class="wc-filter-btn activo" data-wc-filter="todos" aria-pressed="true">
+                Todos
+              </button>
+              <button type="button" class="wc-filter-btn" data-wc-filter="vertical" aria-pressed="false">
+                Vertical
+              </button>
+              <button type="button" class="wc-filter-btn" data-wc-filter="paginado" aria-pressed="false">
+                Paginado
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div class:list={['wc-float-grid', { muchos: n > 2 }]}>
+        {datos.capitulos.map((c, idx) => {
+          const modoFiltro = normalizarModoFiltro(c.data.comic);
+          const modoTexto = etiquetaModoLectura(c.data.comic);
+          const totalPags = c.data.comic?.paginas?.length ?? 0;
+          const pagsTexto = `${totalPags} ${totalPags === 1 ? (t.pagina ?? 'página').toLowerCase() : (t.paginas ?? 'páginas')}`;
+          const numDisplay = String(c.data.comic.capitulo || idx + 1).padStart(2, '0');
+          const metaCap = [formatoFecha(c.data.fecha), modoTexto, pagsTexto].filter(Boolean).join(' · ');
+          const cover = portadaDe(c) || datos.portada;
+          const peekSrc = extraerVistaPaginas(c, 2).find((p) => p !== cover) || '';
+          const acento = colores[(idx + 1) % colores.length];
+
+          return (
+            <a
+              class="wc-float-card"
+              style={`--card-accent:var(--c-${acento})`}
+              href={urlPost(c)}
+              data-wc-card
+              data-modo={modoFiltro}
+            >
+              <div class="wc-float-media">
+                {peekSrc && (
+                  <div class="wc-float-peek" aria-hidden="true">
+                    <img src={peekSrc} alt="" loading="lazy" decoding="async" />
+                  </div>
+                )}
+                <div class="wc-float-cover">
+                  {cover ? (
+                    <Foto
+                      src={cover}
+                      alt={c.data.portadaAlt || c.data.titulo}
+                      widths={[240, 420]}
+                      sizes="168px"
+                      loading={idx < 4 ? 'eager' : 'lazy'}
+                      decoding="async"
+                    />
+                  ) : (
+                    <span class="wc-float-fallback" aria-hidden="true">{w.emoji || '💬'}</span>
+                  )}
+                </div>
+              </div>
+
+              <div class="wc-float-body">
+                <div class="wc-float-top">
+                  <span class="wc-float-num" aria-hidden="true">{numDisplay}</span>
+                  <p class="wc-float-meta">{metaCap}</p>
+                  <h3 class="wc-float-title">{c.data.titulo}</h3>
+                  {c.data.descripcion && <p class="wc-float-desc">{c.data.descripcion}</p>}
+                </div>
+
+                <div class="wc-float-foot">
+                  <span class="wc-float-cta">
+                    <span>{t.leerCapitulo ?? 'Leer capítulo'}</span>
+                    <Icono nombre="flecha-derecha" tamano={15} />
+                  </span>
+                </div>
+              </div>
+            </a>
+          );
+        })}
+      </div>
+
+      <p class="wc-deck-empty" data-wc-deck-empty hidden>
+        No hay capítulos en este formato todavía.
+      </p>
+    </section>
+  </div>
+</Base>
+
+<script>
+  import '../../scripts/webcomics-catalogo.js';
+</script>

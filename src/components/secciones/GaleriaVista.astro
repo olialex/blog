@@ -1,0 +1,121 @@
+---
+import Base from '../../layouts/Base.astro';
+import Cabecera from '../../components/Cabecera.astro';
+import AlbumCard from '../../components/AlbumCard.astro';
+import FiltroDrawer from '../../components/FiltroDrawer.astro';
+import Icono from '../../components/Icono.astro';
+import '../../styles/galeria.css';
+import { sitio } from '../../../sitio.js';
+import { albumesPublicos, portadaAlbum, totalFotos } from '../../lib/galeria-datos.js';
+import { ruta } from '../../lib/utils.js';
+
+const g = sitio.galeria;
+const albumes = albumesPublicos();
+const colores = ['rosa', 'azul', 'verde', 'naranja', 'morado', 'amarillo'];
+const totalObras = albumes.reduce((sum, a) => sum + totalFotos(a), 0);
+
+const etiquetasSet = new Map();
+for (const a of albumes) {
+  for (const tag of a.etiquetas ?? []) {
+    const limpio = String(tag || '').trim();
+    if (!limpio) continue;
+    const k = limpio.toLowerCase();
+    if (!etiquetasSet.has(k)) etiquetasSet.set(k, limpio);
+  }
+}
+const etiquetas = [...etiquetasSet.values()];
+const mostrarDrawer = etiquetas.length >= 2;
+const mostrarToolbar = albumes.length > 1 || mostrarDrawer;
+const textoTotal = `${albumes.length} ${albumes.length === 1 ? 'álbum' : 'álbumes'}`;
+const imagenesGaleria = albumes.map((a) => portadaAlbum(a)).filter(Boolean);
+const jsonLdGaleria = {
+  '@context': 'https://schema.org',
+  '@type': 'ImageGallery',
+  name: g.titulo,
+  description: g.descripcion,
+  url: new URL(ruta('/galeria/'), Astro.site).href,
+  inLanguage: sitio.idioma,
+};
+---
+
+<Base
+  titulo={g.titulo}
+  descripcion={g.descripcion}
+  imagenesCandidatas={imagenesGaleria}
+  imagenAlt={albumes[0]?.titulo || g.titulo}
+  jsonLd={jsonLdGaleria}
+>
+  <div class="contenedor gal-cont">
+    <Cabecera etiqueta={g.etiqueta} titulo={g.titulo} descripcion={g.descripcion} color="azul" icono={g.icono} />
+
+    {albumes.length > 0 && (
+      <div class:list={['gal-toolbar', { compacta: !mostrarToolbar }]}>
+        <span class="gal-conteo">
+          {textoTotal} · {totalObras} {totalObras === 1 ? 'obra' : 'obras'}
+        </span>
+
+        {mostrarToolbar && (
+          <div class="gal-toolbar-actions">
+            {mostrarDrawer && (
+              <FiltroDrawer
+                id="gal-index-drawer"
+                titulo="Filtrar álbumes"
+                etiquetas={etiquetas}
+                totalTexto={textoTotal}
+              />
+            )}
+
+            {albumes.length > 1 && (
+              <label class="gal-buscar">
+                <Icono nombre="buscar" tamano={15} />
+                <input type="search" placeholder="Buscar álbum…" aria-label="Buscar álbum" data-gal-buscar />
+              </label>
+            )}
+          </div>
+        )}
+      </div>
+    )}
+
+    {albumes.length ? (
+      <>
+        <div class="album-grid gal-grid-full">
+          {albumes.map((a, i) => <AlbumCard album={a} color={colores[i % colores.length]} />)}
+        </div>
+        <p class="vacio" data-gal-sin-resultados hidden>No hay álbumes que coincidan con ese filtro.</p>
+      </>
+    ) : (
+      <p class="vacio">{g.vacio}</p>
+    )}
+  </div>
+
+  {mostrarToolbar && (
+    <script>
+      const input = document.querySelector('[data-gal-buscar]');
+      const cards = [...document.querySelectorAll('[data-album-card]')];
+      const vacio = document.querySelector('[data-gal-sin-resultados]');
+      const countEl = document.querySelector('#gal-index-drawer [data-drawer-count]');
+      let tagActivo = '';
+
+      function filtrar() {
+        const q = (input?.value || '').trim().toLowerCase();
+        let visibles = 0;
+        for (const c of cards) {
+          const coincideTexto = !q || (c.dataset.buscar || '').includes(q);
+          const tags = (c.dataset.tags || '').split(',').filter(Boolean);
+          const coincideTag = !tagActivo || tags.includes(tagActivo);
+          const mostrar = coincideTexto && coincideTag;
+          c.hidden = !mostrar;
+          if (mostrar) visibles++;
+        }
+        if (vacio) vacio.hidden = visibles > 0;
+        if (countEl) countEl.textContent = `${visibles} ${visibles === 1 ? 'álbum' : 'álbumes'}`;
+      }
+
+      input?.addEventListener('input', filtrar);
+      document.addEventListener('gal:filtro', (e) => {
+        tagActivo = e.detail?.valor || '';
+        filtrar();
+      });
+    </script>
+  )}
+</Base>
