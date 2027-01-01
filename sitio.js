@@ -161,7 +161,7 @@ export const sitio = {
   // 5e. TABLEROS OBSIDIAN (.canvas) (/tableros/)
   // --------------------------------------------------------------------------
   tableros: {
-    activo: false,
+    activo: true,
     etiqueta: 'Mapas visuales',
     titulo: 'Tableros',
     icono: 'tablero',

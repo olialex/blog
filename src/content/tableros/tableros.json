@@ -4,5 +4,11 @@
     "descripcion": "Tablero de ejemplo creado en formato .canvas de Obsidian con notas, imagen local, conexiones y enlaces.",
     "fecha": "2026-12-30",
     "oculto": true
+  },
+  "mi-aprendizaje-sobre-la-anatomia-humana": {
+    "titulo": "Mi Aprendizaje sobre la Anatomía Humana",
+    "descripcion": "Una documentación de mi proceso mas interactiva",
+    "fecha": "2027-01-01",
+    "oculto": false
   }
 }
