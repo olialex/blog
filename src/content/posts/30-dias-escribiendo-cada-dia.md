@@ -6,6 +6,7 @@ categoria: aprendizaje
 etiquetas: ['escritura', 'experimentos', 'hábitos']
 portada: '/img/portada-30-dias-escribiendo-cada-dia.webp'
 portadaAlt: 'Persona escribiendo en una laptop'
+borrador: true
 ---
 
 Hace un mes me puse una regla: escribir algo todos los días, aunque fueran tres líneas. Hoy termino el experimento y quiero dejar registro de lo que pasó.

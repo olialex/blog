@@ -6,6 +6,7 @@ categoria: proyectos
 etiquetas: ['programación', 'web', 'principiantes']
 portada: '/img/portada-mi-primer-proyecto-web.webp'
 portadaAlt: 'Código en una pantalla oscura'
+borrador: true
 ---
 
 Mi primer proyecto web fue una página personal muy simple. Tardé tres semanas en una tarea que hoy haría en una tarde, y aprendí más en esas semanas que en cualquier curso.

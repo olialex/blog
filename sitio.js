@@ -109,7 +109,7 @@ export const sitio = {
   // 5b. WEBCOMICS (/webcomics/)
   // --------------------------------------------------------------------------
   webcomics: {
-    activo: true,
+    activo: false,
     etiqueta: 'Historias en Viñetas',
     titulo: 'Webcomics',
     descripcion: 'Series y one-shots para leer capítulo a capítulo.',
@@ -121,7 +121,7 @@ export const sitio = {
   // 5c. MIS GARABATOS (/garabatos/)
   // --------------------------------------------------------------------------
   garabatos: {
-    activo: true,
+    activo: false,
     etiqueta: 'Cuaderno de práctica',
     titulo: 'Mis garabatos',
     icono: 'lapiz',
@@ -143,7 +143,7 @@ export const sitio = {
   // 5d. CANAL DE YOUTUBE (/videos/)
   // --------------------------------------------------------------------------
   youtube: {
-    activo: true,
+    activo: false,
     etiqueta: 'Canal del cuaderno',
     titulo: 'Videos',
     icono: 'youtube',
@@ -161,7 +161,7 @@ export const sitio = {
   // 5e. TABLEROS OBSIDIAN (.canvas) (/tableros/)
   // --------------------------------------------------------------------------
   tableros: {
-    activo: true,
+    activo: false,
     etiqueta: 'Mapas visuales',
     titulo: 'Tableros',
     icono: 'tablero',
@@ -429,7 +429,7 @@ export const sitio = {
   },
 
   galeria: {
-    activo: true,
+    activo: false,
     urlBase: '/galeria',
     miniaturaAlto: 440,
     calidadMiniatura: 72,

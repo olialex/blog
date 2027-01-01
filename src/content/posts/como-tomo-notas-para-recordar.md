@@ -6,6 +6,7 @@ categoria: aprendizaje
 etiquetas: ['notas', 'lectura', 'estudio']
 portada: '/img/portada-como-tomo-notas-para-recordar.webp'
 portadaAlt: 'Libreta abierta con apuntes a mano'
+borrador: true
 ---
 
 Leer mucho y recordar poco es frustrante. Durante meses subrayé libros enteros sin que nada se me quedara. Lo que cambió mi forma de estudiar fue dejar de **copiar** y empezar a **reformular**.

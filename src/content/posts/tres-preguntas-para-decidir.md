@@ -6,6 +6,7 @@ categoria: ideas
 etiquetas: ['decisiones', 'productividad', 'modelos mentales']
 portada: '/img/portada-tres-preguntas-para-decidir.webp'
 portadaAlt: 'Formas abstractas de colores sobre papel'
+borrador: true
 ---
 
 Hay días en los que tengo veinte tareas y ninguna parece más importante que otra. Para esos días tengo un método tan simple que casi me da vergüenza explicarlo.

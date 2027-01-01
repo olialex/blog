@@ -17,6 +17,7 @@ comic:
       alt: 'Dos viñetas pequeñas y una burbuja que dice ¡Hola!'
       nota: 'Una nota opcional que aparece debajo de esta página.'
     - /comic-demo/pagina-3.svg
+borrador: true
 ---
 
 Este texto es opcional: aparece debajo del lector, ideal para **notas del autor**.

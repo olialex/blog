@@ -14,6 +14,7 @@ comic:
     - /comic-demo/pagina-4.svg
     - /comic-demo/pagina-5.svg
     - /comic-demo/pagina-6.svg
+borrador: true
 ---
 
 Este capítulo no define `portada`, así que la tarjeta usa **la primera página** como portada automáticamente.

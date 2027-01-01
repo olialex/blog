@@ -6,6 +6,7 @@ categoria: vida
 etiquetas: ['hábitos', 'rutinas', 'productividad']
 portada: '/img/portada-rutinas-pequenas-que-se-quedan.webp'
 portadaAlt: 'Taza de café junto a una laptop'
+borrador: true
 ---
 
 Cada enero hacía lo mismo: una lista de diez hábitos nuevos y una motivación enorme. A mediados de febrero no quedaba ninguno.

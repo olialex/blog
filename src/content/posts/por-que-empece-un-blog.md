@@ -7,6 +7,7 @@ etiquetas: ['escritura', 'blog', 'hábitos']
 portada: '/img/portada-por-que-empece-un-blog.webp'
 portadaAlt: 'Escritorio con cuaderno y laptop'
 destacado: true
+borrador: true
 ---
 
 Durante años guardé ideas en notas del teléfono, en servilletas y en conversaciones que se evaporaban. Cuando por fin las releí, la mayoría eran frases a medias que ya no entendía.
