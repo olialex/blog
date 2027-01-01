@@ -599,6 +599,9 @@ export function iniciarVisorCanvas() {
   let marqueeBaseSel = new Set();
   let laserInicio = null;
   let laserMovido = false;
+  let manoInicio = null;
+  let manoCapturado = false;
+  let suprimirClickHasta = 0;
 
   const inicializarPinch = () => {
     const [a, b] = [...punteros.values()];
@@ -663,6 +666,9 @@ export function iniciarVisorCanvas() {
       punteros.set(e.pointerId, { x: e.clientX, y: e.clientY });
       capturarPuntero(e.pointerId);
       inicializarPinch();
+      manoInicio = null;
+      manoCapturado = false;
+      suprimirClickHasta = performance.now() + 300;
       return;
     }
 
@@ -727,16 +733,18 @@ export function iniciarVisorCanvas() {
       return;
     }
 
-    // Modo Mano (H o Espacio)
+    // Modo Mano (H o Espacio): retrasa setPointerCapture hasta >5px para permitir toques cortos en enlaces/botones/fotos
     punteros.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    capturarPuntero(e.pointerId);
     if (punteros.size === 1) {
       arrastrando = true;
+      manoInicio = { x: e.clientX, y: e.clientY };
+      manoCapturado = false;
       ultX = e.clientX;
       ultY = e.clientY;
       ultT = performance.now();
       stage.classList.add('arrastrando', 'en-gesto');
     } else if (punteros.size === 2) {
+      capturarPuntero(e.pointerId);
       inicializarPinch();
     }
   });
@@ -816,6 +824,12 @@ export function iniciarVisorCanvas() {
 
     // Pan (Mano / Espacio / Botón central)
     if (arrastrando && (modo === 'mano' || panTemporalActivo())) {
+      if (manoInicio && !manoCapturado && Math.hypot(e.clientX - manoInicio.x, e.clientY - manoInicio.y) > 5) {
+        manoCapturado = true;
+        capturarPuntero(e.pointerId);
+        suprimirClickHasta = performance.now() + 300;
+      }
+      if (manoInicio && !manoCapturado) return;
       const ahora = performance.now();
       const dt = Math.max(8, ahora - ultT);
       const dx = e.clientX - ultX;
@@ -866,11 +880,14 @@ export function iniciarVisorCanvas() {
 
     if (punteros.size === 0) {
       const reciente = performance.now() - ultT < 90;
+      const huboArrastre = !manoInicio || manoCapturado;
       arrastrando = false;
+      manoInicio = null;
+      manoCapturado = false;
       botonCentralActivo = false;
       stage.classList.remove('arrastrando');
       syncPanTemporal();
-      if (estabaEnMano && reciente && !e.ctrlKey && !eraPinch) {
+      if (estabaEnMano && huboArrastre && reciente && !e.ctrlKey && !eraPinch) {
         iniciarInercia();
       } else {
         programarConsolidacion(120);
@@ -879,6 +896,18 @@ export function iniciarVisorCanvas() {
   };
   stage.addEventListener('pointerup', terminarPuntero);
   stage.addEventListener('pointercancel', terminarPuntero);
+
+  // Evita disparar clics accidentales sobre enlaces/fotos/botones justo después de arrastrar o pellizcar en modo Mano
+  stage.addEventListener(
+    'click',
+    (e) => {
+      if (performance.now() < suprimirClickHasta) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    },
+    true,
+  );
 
   // Doble clic: estilo tldraw
   stage.addEventListener('dblclick', (e) => {
@@ -940,6 +969,40 @@ export function iniciarVisorCanvas() {
       iframe.referrerPolicy = 'strict-origin-when-cross-origin';
       iframe.allowFullscreen = true;
       box.replaceChildren(iframe);
+    });
+  });
+
+  // Cargar vista previa manual para sitios que declararon X-Frame-Options/CSP restrictivo
+  world.querySelectorAll('[data-tb-embed-url]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const url = btn.dataset.tbEmbedUrl || '';
+      if (!/^https?:\/\//i.test(url)) return;
+      const box = btn.closest('[data-tb-link-box]');
+      if (!box) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'tb-link-embed';
+      wrap.setAttribute('data-tb-link-box', '');
+      const head = document.createElement('div');
+      head.className = 'tb-link-embed-head';
+      const dom = document.createElement('span');
+      dom.className = 'tb-link-embed-domain';
+      dom.textContent = btn.dataset.tbEmbedTitulo || url;
+      const open = document.createElement('a');
+      open.className = 'tb-link-embed-open';
+      open.href = url;
+      open.target = '_blank';
+      open.rel = 'noopener noreferrer';
+      open.textContent = 'Abrir ↗';
+      head.append(dom, open);
+      const iframe = document.createElement('iframe');
+      iframe.className = 'tb-link-embed-frame';
+      iframe.src = url;
+      iframe.title = btn.dataset.tbEmbedTitulo || 'Vista previa';
+      iframe.loading = 'lazy';
+      iframe.referrerPolicy = 'no-referrer';
+      iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-forms');
+      wrap.append(head, iframe);
+      box.replaceWith(wrap);
     });
   });
 

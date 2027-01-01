@@ -2,7 +2,7 @@
 import TableroWorkspace from '../../components/TableroWorkspace.astro';
 import { sitio } from '../../../sitio.js';
 import { moduloActivo } from '../../lib/modulos.js';
-import { listarTablerosFs } from '../../lib/canvas-fs.js';
+import { listarTablerosFs, enriquecerEmbedsTablero } from '../../lib/canvas-fs.js';
 
 export function getStaticPaths() {
   if (!moduloActivo(sitio, 'tableros')) return [];
@@ -14,6 +14,7 @@ export function getStaticPaths() {
 }
 
 const { tablero, tableros } = Astro.props;
+const tableroListo = await enriquecerEmbedsTablero(tablero);
 ---
 
-<TableroWorkspace tablero={tablero} tableros={tableros} />
+<TableroWorkspace tablero={tableroListo} tableros={tableros} />

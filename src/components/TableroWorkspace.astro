@@ -26,20 +26,24 @@ const { minX, minY, width, height } = bounds;
 const porId = new Map((tablero?.nodes ?? []).map((n) => [n.id, n]));
 
 const imagenesVisor = (tablero?.nodes ?? [])
-  .filter((n) => n.type === 'file' && n.fileKind === 'imagen' && n.media?.existe)
-  .map((n, idx) => ({
-    id: n.id,
-    t: n.file.split('/').pop() || n.file,
-    g: n.media.src,
-    m: n.media.src,
-    w: n.width || 1200,
-    h: n.height || 800,
-    ar: Number(((n.width || 1200) / Math.max(1, n.height || 800)).toFixed(4)),
-    idx,
-    tieneHistoria: false,
-    historiaHtml: '',
-    extras: [],
-  }));
+  .filter((n) => (n.type === 'file' && n.fileKind === 'imagen' && n.media?.existe) || (n.type === 'link' && Boolean(n.imagenUrl)))
+  .map((n, idx) => {
+    const src = n.type === 'link' ? n.imagenUrl : n.media.src;
+    const nombre = n.type === 'link' ? (n.dominio || n.url) : (n.file.split('/').pop() || n.file);
+    return {
+      id: n.id,
+      t: nombre,
+      g: src,
+      m: src,
+      w: n.width || 1200,
+      h: n.height || 800,
+      ar: Number(((n.width || 1200) / Math.max(1, n.height || 800)).toFixed(4)),
+      idx,
+      tieneHistoria: false,
+      historiaHtml: '',
+      extras: [],
+    };
+  });
 const mapaImagenIdx = new Map(imagenesVisor.map((it, idx) => [it.id, idx]));
 const tieneImagenes = imagenesVisor.length > 0;
 
@@ -48,10 +52,18 @@ const edgesRender = (tablero?.edges ?? [])
     const a = porId.get(e.fromNode);
     const b = porId.get(e.toNode);
     if (!a || !b) return null;
-    const curva = calcularCurvaEdge(a, e.fromSide, b, e.toSide, minX, minY);
+    const curva = calcularCurvaEdge(a, e.fromSide, b, e.toSide, minX, minY, e.styleAttributes?.pathfindingMethod || 'default');
     return { ...e, ...curva };
   })
   .filter(Boolean);
+
+const attrsEstiloNodo = (n) => ({
+  'data-shape': n.styleAttributes?.shape || undefined,
+  'data-border': n.styleAttributes?.border || undefined,
+  'data-text-align': n.styleAttributes?.textAlign || undefined,
+  'data-con-color': n.color ? 'true' : undefined,
+  'data-vacio': n.type === 'text' && n.esVacio ? 'true' : undefined,
+});
 
 const estiloColor = (c, prop = 'nodo-c') =>
   c ? `--${prop}:${c.claro};--${prop}-dark:${c.oscuro};` : '';
@@ -104,7 +116,12 @@ const urlCanonica = tablero ? ruta(`/tableros/${tablero.slug}/`) : ruta('/tabler
               </marker>
             </defs>
             {edgesRender.map((e) => (
-              <g class="tb-edge" data-tb-edge={e.id} style={estiloColor(e.color, 'edge-c')}>
+              <g
+                class="tb-edge"
+                data-tb-edge={e.id}
+                data-path={e.styleAttributes?.path || undefined}
+                style={estiloColor(e.color, 'edge-c')}
+              >
                 <path
                   class="tb-edge-path"
                   d={e.d}
@@ -134,9 +151,11 @@ const urlCanonica = tablero ? ruta(`/tableros/${tablero.slug}/`) : ruta('/tabler
             const top = n.y - minY;
             const estiloPos = `left:${left}px;top:${top}px;width:${n.width}px;height:${n.height}px;${estiloColor(n.color)}`;
 
+            const saAttrs = attrsEstiloNodo(n);
+
             if (n.type === 'group') {
               return (
-                <div class="tb-nodo es-grupo" data-tb-nodo={n.id} style={estiloPos}>
+                <div class="tb-nodo es-grupo" data-tb-nodo={n.id} {...saAttrs} style={estiloPos}>
                   {n.backgroundRes?.existe && (
                     <img
                       class="tb-grupo-bg"
@@ -144,6 +163,7 @@ const urlCanonica = tablero ? ruta(`/tableros/${tablero.slug}/`) : ruta('/tabler
                       alt=""
                       style={`object-fit:${n.backgroundStyle === 'ratio' ? 'contain' : 'cover'}`}
                       loading="lazy"
+                      draggable="false"
                       referrerpolicy="no-referrer"
                     />
                   )}
@@ -154,15 +174,15 @@ const urlCanonica = tablero ? ruta(`/tableros/${tablero.slug}/`) : ruta('/tabler
 
             if (n.type === 'text') {
               return (
-                <div class="tb-nodo" data-tb-nodo={n.id} style={estiloPos}>
-                  <div class="tb-nodo-texto" set:html={md(n.text)} />
+                <div class="tb-nodo" data-tb-nodo={n.id} {...saAttrs} style={estiloPos}>
+                  {!n.esVacio && <div class="tb-nodo-texto" set:html={md(n.text)} />}
                 </div>
               );
             }
 
             if (n.type === 'file' && n.fileKind === 'imagen') {
               return (
-                <div class="tb-nodo" data-tb-nodo={n.id} style={estiloPos}>
+                <div class="tb-nodo" data-tb-nodo={n.id} {...saAttrs} style={estiloPos}>
                   {n.media?.existe ? (
                     <button
                       type="button"
@@ -170,7 +190,7 @@ const urlCanonica = tablero ? ruta(`/tableros/${tablero.slug}/`) : ruta('/tabler
                       data-tb-foto-idx={mapaImagenIdx.get(n.id)}
                       aria-label={`Ampliar imagen ${n.file}`}
                     >
-                      <img src={n.media.src} alt={n.file} loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+                      <img src={n.media.src} alt={n.file} loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" />
                     </button>
                   ) : (
                     <div class="tb-faltante">
@@ -184,7 +204,7 @@ const urlCanonica = tablero ? ruta(`/tableros/${tablero.slug}/`) : ruta('/tabler
 
             if (n.type === 'file' && n.fileKind === 'nota') {
               return (
-                <div class="tb-nodo" data-tb-nodo={n.id} style={estiloPos}>
+                <div class="tb-nodo" data-tb-nodo={n.id} {...saAttrs} style={estiloPos}>
                   {n.nota?.existe ? (
                     <>
                       <div class="tb-nota-head">
@@ -205,10 +225,10 @@ const urlCanonica = tablero ? ruta(`/tableros/${tablero.slug}/`) : ruta('/tabler
 
             if (n.type === 'link') {
               return (
-                <div class="tb-nodo" data-tb-nodo={n.id} style={estiloPos}>
+                <div class="tb-nodo" data-tb-nodo={n.id} {...saAttrs} style={estiloPos}>
                   {n.youtube ? (
                     <div class="tb-yt-box">
-                      <img src={n.youtube.miniatura} alt={n.url} loading="lazy" referrerpolicy="no-referrer" />
+                      <img src={n.youtube.miniatura} alt={n.url} loading="lazy" draggable="false" referrerpolicy="no-referrer" />
                       <button
                         type="button"
                         class="tb-yt-play"
@@ -219,15 +239,58 @@ const urlCanonica = tablero ? ruta(`/tableros/${tablero.slug}/`) : ruta('/tabler
                         <span><span aria-hidden="true">▶</span><span class="tb-yt-play-label"> Reproducir</span></span>
                       </button>
                     </div>
+                  ) : n.imagenUrl ? (
+                    <button
+                      type="button"
+                      class="tb-nodo-img-btn"
+                      data-tb-foto-idx={mapaImagenIdx.get(n.id)}
+                      aria-label={`Ampliar imagen de ${n.dominio || n.url}`}
+                    >
+                      <img src={n.imagenUrl} alt={n.dominio || 'Imagen enlazada'} loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" />
+                    </button>
+                  ) : n.videoUrl ? (
+                    <video class="tb-link-video" src={n.videoUrl} controls preload="metadata" playsinline></video>
+                  ) : n.embedSeguro && n.permiteEmbed !== false ? (
+                    <div class="tb-link-embed" data-tb-link-box>
+                      <div class="tb-link-embed-head">
+                        <span class="tb-link-embed-domain">{n.dominio || 'Enlace web'}</span>
+                        <a class="tb-link-embed-open" href={n.url} target="_blank" rel="noopener noreferrer">
+                          Abrir ↗
+                        </a>
+                      </div>
+                      <iframe
+                        class="tb-link-embed-frame"
+                        src={n.url}
+                        title={n.dominio || n.url}
+                        loading="lazy"
+                        referrerpolicy="no-referrer"
+                        sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                      ></iframe>
+                    </div>
                   ) : (
-                    <div class="tb-link-card">
+                    <div class="tb-link-card" data-tb-link-box>
                       <span class="tb-link-dominio">{n.dominio || 'Enlace externo'}</span>
                       <a class="tb-link-url" href={n.url} target="_blank" rel="noopener noreferrer">
                         {n.url}
                       </a>
-                      <a class="tb-link-abrir" href={n.url} target="_blank" rel="noopener noreferrer">
-                        Abrir enlace ↗
-                      </a>
+                      {n.permiteEmbed === false && (
+                        <span class="tb-link-nota">Este sitio restringe su incrustación externa.</span>
+                      )}
+                      <div class="tb-link-acciones">
+                        {n.embedSeguro && (
+                          <button
+                            type="button"
+                            class="tb-link-abrir"
+                            data-tb-embed-url={n.url}
+                            data-tb-embed-titulo={n.dominio || n.url}
+                          >
+                            Intentar vista previa
+                          </button>
+                        )}
+                        <a class="tb-link-abrir" href={n.url} target="_blank" rel="noopener noreferrer">
+                          Abrir ↗
+                        </a>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -235,7 +298,7 @@ const urlCanonica = tablero ? ruta(`/tableros/${tablero.slug}/`) : ruta('/tabler
             }
 
             return (
-              <div class="tb-nodo" data-tb-nodo={n.id} style={estiloPos}>
+              <div class="tb-nodo" data-tb-nodo={n.id} {...saAttrs} style={estiloPos}>
                 <div class="tb-faltante">
                   <span>Archivo adjunto: {n.file || 'desconocido'}</span>
                 </div>
@@ -501,11 +564,11 @@ const urlCanonica = tablero ? ruta(`/tableros/${tablero.slug}/`) : ruta('/tabler
   import { iniciarVisorCanvas } from '../scripts/canvas-viewer.js';
   iniciarVisorCanvas();
 
-  // Permite ampliar imágenes del tablero usando el visor universal de fotos
+  // Permite ampliar imágenes del tablero usando el visor universal de fotos (en Mano si es toque corto o en Seleccionar)
   document.querySelectorAll<HTMLButtonElement>('[data-tb-foto-idx]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const stage = document.querySelector<HTMLElement>('[data-tb-stage]');
-      if (stage?.dataset.modo !== 'cursor') return;
+      if (stage?.dataset.modo === 'laser') return;
       const index = Number(btn.dataset.tbFotoIdx);
       if (!Number.isInteger(index)) return;
       document.dispatchEvent(new CustomEvent('visor:abrir-indice', { detail: { index, trigger: btn } }));

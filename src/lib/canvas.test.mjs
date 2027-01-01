@@ -15,6 +15,10 @@ import {
   calcularZoomANodo,
   aplicarInercia,
   calcularSegmentosSuaves,
+  esUrlImagenDirecta,
+  esUrlVideoDirecto,
+  normalizarStyleAttributes,
+  permiteIframePorCabeceras,
 } from './canvas.js';
 
 test('resolverColorCanvas traduce presets de Obsidian y hexadecimales cortos', () => {
@@ -154,3 +158,63 @@ test('calcularSegmentosSuaves genera puntos medios cuadráticos para el láser',
   assert.deepEqual(segs[1], { cx: 10, cy: 20, x: 30, y: 40, t: 30 });
 });
 
+test('esUrlImagenDirecta y esUrlVideoDirecto detectan enlaces embebidos reales', () => {
+  assert.equal(esUrlImagenDirecta('https://i.pinimg.com/736x/e8/42/0f/e8420f93.jpg'), true);
+  assert.equal(esUrlImagenDirecta('https://cdn.ejemplo.com/foto?format=webp'), true);
+  assert.equal(esUrlImagenDirecta('https://ejemplo.com/articulo'), false);
+  assert.equal(esUrlVideoDirecto('https://cdn.ejemplo.com/clip.mp4'), true);
+  assert.equal(esUrlVideoDirecto('https://ejemplo.com/video'), false);
+});
+
+test('normalizarCanvas soporta styleAttributes de Advanced Canvas, hex con alfa, nodos vacíos e imágenes por link', () => {
+  assert.deepEqual(resolverColorCanvas('#ff00aa40'), { id: 'custom', claro: '#ff00aa40', oscuro: '#ff00aa40' });
+  assert.deepEqual(
+    normalizarStyleAttributes({ shape: 'circle', border: 'none', textAlign: 'center', path: 'dotted', pathfindingMethod: 'square', ignorada: 'x' }),
+    { shape: 'circle', border: 'invisible', textAlign: 'center', path: 'dotted', pathfindingMethod: 'square' },
+  );
+
+  const c = normalizarCanvas({
+    nodes: [
+      { id: 'ov1', type: 'text', text: '', x: 0, y: 0, width: 120, height: 120, color: '#ff5500', styleAttributes: { shape: 'oval', border: 'dashed' } },
+      { id: 'pin', type: 'link', url: 'https://i.pinimg.com/736x/e8/42/0f/demo.jpg', x: 240, y: 0, width: 200, height: 260 },
+    ],
+    edges: [
+      { id: 'e1', fromNode: 'ov1', toNode: 'pin', styleAttributes: { path: 'short-dashed', pathfindingMethod: 'direct' } },
+    ],
+  });
+
+  const ov = c.nodes.find((n) => n.id === 'ov1');
+  const pin = c.nodes.find((n) => n.id === 'pin');
+  assert.equal(ov.esVacio, true);
+  assert.equal(ov.styleAttributes.shape, 'oval');
+  assert.equal(ov.styleAttributes.border, 'dashed');
+  assert.equal(pin.imagenUrl, 'https://i.pinimg.com/736x/e8/42/0f/demo.jpg');
+  assert.equal(c.edges[0].styleAttributes.path, 'short-dashed');
+  assert.equal(c.edges[0].styleAttributes.pathfindingMethod, 'direct');
+
+  const a = { id: 'a', x: 0, y: 0, width: 100, height: 100 };
+  const b = { id: 'b', x: 300, y: 100, width: 100, height: 100 };
+  assert.ok(calcularCurvaEdge(a, 'right', b, 'left', 0, 0, 'direct').d.includes(' L '));
+  assert.ok(calcularCurvaEdge(a, 'right', b, 'left', 0, 0, 'square').d.split(' L ').length === 4);
+});
+
+test('permiteIframePorCabeceras detecta bloqueos X-Frame-Options y CSP frame-ancestors', () => {
+  assert.equal(permiteIframePorCabeceras('', ''), true);
+  assert.equal(permiteIframePorCabeceras('DENY', ''), false);
+  assert.equal(permiteIframePorCabeceras('SAMEORIGIN', ''), false);
+  assert.equal(permiteIframePorCabeceras('', "frame-ancestors 'none'"), false);
+  assert.equal(permiteIframePorCabeceras('', "frame-ancestors 'self' https://github.com"), false);
+  assert.equal(permiteIframePorCabeceras('', 'frame-ancestors *'), true);
+  assert.equal(permiteIframePorCabeceras('', 'frame-ancestors https:'), true);
+
+  const c = normalizarCanvas({
+    nodes: [
+      { id: 'web', type: 'link', url: 'https://jsoncanvas.org/', x: 0, y: 0, width: 300, height: 200 },
+      { id: 'pin', type: 'link', url: 'https://i.pinimg.com/736x/demo.jpg', x: 320, y: 0, width: 200, height: 200 },
+      { id: 'bad', type: 'link', url: 'javascript:alert(1)', x: 540, y: 0, width: 200, height: 120 },
+    ],
+  });
+  assert.equal(c.nodes.find((n) => n.id === 'web')?.embedSeguro, true);
+  assert.equal(c.nodes.find((n) => n.id === 'pin')?.embedSeguro, false);
+  assert.equal(c.nodes.find((n) => n.id === 'bad')?.embedSeguro, false);
+});

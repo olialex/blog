@@ -12,9 +12,75 @@ export const COLORES_OBSIDIAN = {
   '6': { nombre: 'morado', claro: '#8b5cf6', oscuro: '#a78bfa' },
 };
 
-const EXT_IMAGEN = /\.(png|jpe?g|webp|gif|svg|avif)$/i;
+const EXT_IMAGEN = /\.(png|jpe?g|webp|gif|svg|avif|bmp)$/i;
+const EXT_VIDEO = /\.(mp4|webm|mov|ogg)$/i;
 const EXT_MD = /\.(md|mdx)$/i;
 const LADOS_VALIDOS = new Set(['top', 'right', 'bottom', 'left']);
+
+const SHAPES_VALIDOS = new Set([
+  'pill', 'diamond', 'parallelogram', 'circle', 'oval', 'ellipse',
+  'predefined-process', 'document', 'database', 'hexagon', 'preparation',
+  'terminator', 'process', 'decision', 'triangle', 'rectangle', 'rounded',
+]);
+const BORDERS_VALIDOS = new Set(['solid', 'dashed', 'dotted', 'invisible', 'none']);
+const ALIGNS_VALIDOS = new Set(['left', 'center', 'right']);
+const PATHS_VALIDOS = new Set(['solid', 'dotted', 'short-dashed', 'long-dashed']);
+const PATHFINDING_VALIDOS = new Set(['default', 'direct', 'square']);
+
+export function esUrlImagenDirecta(url = '') {
+  const bruto = String(url || '').trim();
+  if (!bruto || !/^https?:\/\//i.test(bruto)) return false;
+  try {
+    const u = new URL(bruto);
+    if (EXT_IMAGEN.test(u.pathname)) return true;
+    const fmt = (u.searchParams.get('format') || u.searchParams.get('fm') || '').toLowerCase();
+    return ['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif'].includes(fmt);
+  } catch {
+    return EXT_IMAGEN.test(bruto.split(/[?#]/, 1)[0]);
+  }
+}
+
+export function esUrlVideoDirecto(url = '') {
+  const bruto = String(url || '').trim();
+  if (!bruto || !/^https?:\/\//i.test(bruto)) return false;
+  try {
+    return EXT_VIDEO.test(new URL(bruto).pathname);
+  } catch {
+    return false;
+  }
+}
+
+export function permiteIframePorCabeceras(xFrameOptions = '', csp = '') {
+  const xfo = String(xFrameOptions || '').trim().toUpperCase();
+  if (xfo.includes('DENY') || xfo.includes('SAMEORIGIN')) return false;
+  const rawCsp = String(csp || '');
+  const m = /frame-ancestors\s+([^;]+)/i.exec(rawCsp);
+  if (m) {
+    const val = m[1].trim().toLowerCase();
+    if (val === "'none'" || val === "'self'") return false;
+    const tokens = val.split(/\s+/);
+    if (!tokens.includes('*') && !tokens.includes('https:') && !tokens.includes('http:')) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function normalizarStyleAttributes(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  const shape = String(raw.shape || '').trim().toLowerCase();
+  if (shape && SHAPES_VALIDOS.has(shape)) out.shape = shape;
+  const border = String(raw.border || '').trim().toLowerCase();
+  if (border && BORDERS_VALIDOS.has(border)) out.border = border === 'none' ? 'invisible' : border;
+  const textAlign = String(raw.textAlign || '').trim().toLowerCase();
+  if (textAlign && ALIGNS_VALIDOS.has(textAlign)) out.textAlign = textAlign;
+  const p = String(raw.path || '').trim().toLowerCase();
+  if (p && PATHS_VALIDOS.has(p)) out.path = p;
+  const pf = String(raw.pathfindingMethod || '').trim().toLowerCase();
+  if (pf && PATHFINDING_VALIDOS.has(pf)) out.pathfindingMethod = pf;
+  return out;
+}
 
 export function resolverColorCanvas(color = '') {
   const valor = String(color || '').trim();
@@ -26,8 +92,8 @@ export function resolverColorCanvas(color = '') {
       oscuro: COLORES_OBSIDIAN[valor].oscuro,
     };
   }
-  if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(valor)) {
-    const hex = valor.length === 4
+  if (/^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(valor)) {
+    const hex = valor.length <= 4
       ? `#${valor[1]}${valor[1]}${valor[2]}${valor[2]}${valor[3]}${valor[3]}`
       : valor;
     return { id: 'custom', claro: hex, oscuro: hex };
@@ -102,11 +168,14 @@ export function normalizarCanvas(datos) {
       width,
       height,
       color,
+      styleAttributes: normalizarStyleAttributes(n.styleAttributes),
       zIndex: i,
     };
 
     if (tipo === 'text') {
-      normalizado.text = String(n.text || '');
+      const txt = String(n.text || '');
+      normalizado.text = txt;
+      normalizado.esVacio = txt.trim() === '';
     } else if (tipo === 'file') {
       const file = String(n.file || '').trim();
       const subpath = String(n.subpath || '').trim();
@@ -124,6 +193,9 @@ export function normalizarCanvas(datos) {
       }
       normalizado.url = url;
       normalizado.dominio = dominio;
+      normalizado.imagenUrl = !ytId && esUrlImagenDirecta(url) ? url : '';
+      normalizado.videoUrl = !ytId && !normalizado.imagenUrl && esUrlVideoDirecto(url) ? url : '';
+      normalizado.embedSeguro = !ytId && !normalizado.imagenUrl && !normalizado.videoUrl && /^https?:\/\//i.test(url);
       normalizado.youtube = ytId
         ? {
             id: ytId,
@@ -165,6 +237,7 @@ export function normalizarCanvas(datos) {
       toEnd: e.toEnd === 'none' ? 'none' : 'arrow',
       label: String(e.label || '').trim(),
       color: resolverColorCanvas(e.color),
+      styleAttributes: normalizarStyleAttributes(e.styleAttributes),
     });
   }
 
@@ -240,13 +313,35 @@ export function puntoAnclajeNodo(nodo, lado = 'right') {
   }
 }
 
-export function calcularCurvaEdge(fromNode, fromSide, toNode, toSide, origenX = 0, origenY = 0) {
+export function calcularCurvaEdge(fromNode, fromSide, toNode, toSide, origenX = 0, origenY = 0, pathfindingMethod = 'default') {
   const p1 = puntoAnclajeNodo(fromNode, fromSide);
   const p2 = puntoAnclajeNodo(toNode, toSide);
   const x1 = p1.x - origenX;
   const y1 = p1.y - origenY;
   const x2 = p2.x - origenX;
   const y2 = p2.y - origenY;
+
+  if (pathfindingMethod === 'direct') {
+    return {
+      d: `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+      x1,
+      y1,
+      x2,
+      y2,
+      midX: (x1 + x2) / 2,
+      midY: (y1 + y2) / 2,
+    };
+  }
+
+  if (pathfindingMethod === 'square') {
+    const horiz = fromSide === 'left' || fromSide === 'right';
+    const mx = (x1 + x2) / 2;
+    const my = (y1 + y2) / 2;
+    const d = horiz
+      ? `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${mx.toFixed(1)} ${y1.toFixed(1)} L ${mx.toFixed(1)} ${y2.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)}`
+      : `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${x1.toFixed(1)} ${my.toFixed(1)} L ${x2.toFixed(1)} ${my.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+    return { d, x1, y1, x2, y2, midX: mx, midY: my };
+  }
 
   const dist = Math.hypot(x2 - x1, y2 - y1);
   const offset = Math.max(44, Math.min(180, dist * 0.42));

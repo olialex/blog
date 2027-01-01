@@ -2,11 +2,39 @@
 // Resuelve imágenes locales (public/img, public/galeria, src/assets/img) y notas Markdown embebidas.
 import fs from 'node:fs';
 import path from 'node:path';
-import { normalizarCanvas, extraerSeccionMarkdown, slugTableroDesdeTexto } from './canvas.js';
+import { normalizarCanvas, extraerSeccionMarkdown, slugTableroDesdeTexto, permiteIframePorCabeceras } from './canvas.js';
 
 const SLUG_OK = /^[a-z0-9][a-z0-9-_]*$/i;
 const DIR_TABLEROS = () => path.join(process.cwd(), 'src', 'content', 'tableros');
 const META_PATH = () => path.join(DIR_TABLEROS(), 'tableros.json');
+const CACHE_EMBED = new Map();
+const CACHE_EMBED_TTL_MS = 10 * 60 * 1000;
+
+async function comprobarPermiteEmbed(url) {
+  if (!/^https?:\/\//i.test(String(url || ''))) return false;
+  const ahora = Date.now();
+  const prev = CACHE_EMBED.get(url);
+  if (prev && ahora - prev.t < CACHE_EMBED_TTL_MS) return prev.ok;
+  let ok = true;
+  try {
+    const res = await fetch(url, {
+      method: 'HEAD',
+      redirect: 'follow',
+      signal: AbortSignal.timeout(1800),
+      headers: { 'user-agent': 'Mozilla/5.0' },
+    });
+    if (res.status !== 405 && res.status !== 403) {
+      ok = permiteIframePorCabeceras(
+        res.headers.get('x-frame-options') || '',
+        res.headers.get('content-security-policy') || '',
+      );
+    }
+  } catch {
+    ok = true;
+  }
+  CACHE_EMBED.set(url, { ok, t: ahora });
+  return ok;
+}
 
 function leerMetaTableros() {
   try {
@@ -199,6 +227,20 @@ export function listarTablerosFs({ incluirOcultos = false, basePath = '' } = {})
   }
 
   return salida.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || a.titulo.localeCompare(b.titulo));
+}
+
+export async function enriquecerEmbedsTablero(tb) {
+  if (!tb || !Array.isArray(tb.nodes)) return tb;
+  const nodes = await Promise.all(
+    tb.nodes.map(async (n) => {
+      if (n.type === 'link' && n.embedSeguro) {
+        const permiteEmbed = await comprobarPermiteEmbed(n.url);
+        return { ...n, permiteEmbed };
+      }
+      return n;
+    }),
+  );
+  return { ...tb, nodes };
 }
 
 export function buscarTableroFs(slug, opts = {}) {
