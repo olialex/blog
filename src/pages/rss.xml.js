@@ -1,3 +1,4 @@
+import { createMarkdownProcessor } from '@astrojs/markdown-remark';
 import { sitio } from '../../sitio.js';
 import { urlImagen } from '../lib/imagenes.js';
 import remarkGaleria from '../lib/remark-galeria.js';
